@@ -19,13 +19,15 @@ To play on a phone on the same Wi-Fi, run `npm run dev -- --host` and open the N
 
 ## Publish it
 
-The site runs on Cloudflare as a Worker called `catshoots`, set up in `cloudflare.config.ts`. With the [`cf` CLI](https://developers.cloudflare.com/cf/) installed and signed in:
+Merging to `main` publishes the site by itself. Cloudflare runs the tests and the build, and if either fails, the live site stays as it was.
+
+The site is a Cloudflare Worker called `catshoots`, set up in `cloudflare.config.ts`. The build settings are in the Cloudflare dashboard, under the Worker's Settings > Builds.
+
+To publish by hand, sign in once with `npx cf auth login`, then:
 
 ```bash
 npm run deploy
 ```
-
-This tests, builds and replaces the live version. Merging to `main` does not publish.
 
 ## Where things are
 
