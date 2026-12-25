@@ -21,6 +21,8 @@ To play on a phone on the same Wi-Fi, run `npm run dev -- --host` and open the N
 
 Merging to `main` publishes the site by itself. Cloudflare runs the tests and the build, and if either fails, the live site stays as it was.
 
+Every other branch gets a preview: its own copy of the game to try before merging. Cloudflare comments the link on the pull request and updates it on each push. Anyone with the link can open it.
+
 The site is a Cloudflare Worker called `catshoots`, set up in `cloudflare.config.ts`. The build settings are in the Cloudflare dashboard, under the Worker's Settings > Builds.
 
 To publish by hand, sign in once with `npx cf auth login`, then:
