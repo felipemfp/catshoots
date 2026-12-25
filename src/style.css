@@ -84,8 +84,9 @@ dialog {
 }
 dialog:modal { overscroll-behavior: contain; }
 dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: #1a1322b3; }
-dialog form { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 0.75rem 1rem; }
-dialog h1 { font-size: 1.4rem; }
+dialog form { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 0.75rem; }
+dialog h1 { font-size: clamp(1.1rem, 5.5vw, 1.4rem); white-space: nowrap; }
+#total { font-size: clamp(0.8rem, 4vw, 1rem); white-space: nowrap; }
 #close { width: 2.75rem; padding: 0; background: #5d4c73; color: #fff6e5; font-size: 1.5rem; }
 #levels {
   grid-column: 1 / -1;

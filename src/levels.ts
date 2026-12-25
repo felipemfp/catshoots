@@ -114,16 +114,16 @@ export const LEVELS: readonly GameLevel[] = ([
     solution: [[-80, 68], [-68, 108]],
   },
   {
-    name: 'Chain Reaction', yarnBalls: 6, goal: 12, stars: [3, 4],
+    name: 'Chain Reaction', yarnBalls: 6, goal: 15, stars: [3, 4],
     shelves: [
-      [300, 470, 270, [['mug', 330], ['can', 385], ['vase', 445], ['clock', 520]]],
+      [300, 470, 290, [['mug', 330], ['can', 385], ['can', 450], ['vase', 510], ['mug', 565]]],
       [610, 460, 260, [['covered', 660], ['can', 740], ['mug', 790], ['mug', 840]]],
-      [400, 330, 250, [['mug', 430], ['mug', 480], ['can', 530], ['clock', 600]]],
-      [700, 300, 200, [['can', 730], ['vase', 790], ['can', 855]]],
+      [390, 330, 260, [['mug', 420], ['mug', 470], ['can', 520], ['clock', 620]]],
+      [690, 300, 220, [['can', 720], ['can', 785], ['can', 850]]],
       [340, 180, 200, [['mug', 370], ['vase', 430], ['mug', 495]]],
-      [610, 160, 210, [['mug', 640], ['can', 695], ['mug', 745], ['mug', 790]]],
+      [610, 160, 220, [['mug', 640], ['can', 695], ['vase', 750], ['clock', 805]]],
     ],
-    solution: [[-52, 124], [-32, 108]],
+    solution: [[-40, 148], [-28, 116]],
   },
   {
     name: 'Bank Shot', yarnBalls: 6, goal: 11, stars: [3, 4],

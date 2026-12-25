@@ -90,6 +90,11 @@ describe('alarm clocks', () => {
     hit(r)
     expect([r.yarnBalls, r.status]).toEqual([0, 'lost'])
   })
+  it('count as used only when there was a yarn ball to lose', () => {
+    const r = new Round(small({ yarnBalls: 2, breakables: [at('clock'), at('clock', 260), at('mug', 200, 100)] }))
+    hit(r) // two clocks, but only one yarn ball left to take
+    expect([r.thrown, r.lost, r.used]).toEqual([1, 1, 2])
+  })
 })
 
 it('a broken dome does not count toward the goal', () => {
