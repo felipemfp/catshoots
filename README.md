@@ -44,7 +44,7 @@ npm run deploy
 
 ## Change a level
 
-Move things around in `src/levels.ts`, then run `npm test`. It fails if objects overlap, one throw can clear the level, the saved solution no longer earns three stars, or the level is much easier or harder than its place in the order. That last check has a simulated casual player try each level 150 times (`test/difficulty.test.ts`).
+Move things around in `src/levels.ts`, then run `npm test`. It fails if objects overlap, one throw can clear the level, the saved solution no longer earns three stars, or the level is much easier or harder than its place in the order. That last check has a simulated casual player try each level 150 times (`test/difficulty/`).
 
 ## Why Phaser's physics is off
 
