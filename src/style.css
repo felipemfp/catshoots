@@ -1,0 +1,69 @@
+* { box-sizing: border-box; margin: 0; }
+
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #3b2f4a;
+  color: #fff6e5;
+  font-family: ui-rounded, 'Trebuchet MS', system-ui, sans-serif;
+  /* The whole page is the slingshot: no scrolling, zooming or selecting. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 1.1rem;
+  padding: 0.35rem 0.75rem;
+}
+
+h1 { font-size: 1.1rem; margin-right: auto; white-space: nowrap; }
+header p { font-size: 0.95rem; white-space: nowrap; }
+strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+
+button {
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #ffb347;
+  color: #2b2036;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+button:hover { background: #ffc46f; }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+#game { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: crosshair; }
+
+#message {
+  position: absolute;
+  inset: 0.75rem 0 auto;
+  z-index: 1;
+  width: fit-content;
+  max-width: 92%;
+  margin-inline: auto;
+  padding: 0.5rem 1rem;
+  border-radius: 0.75rem;
+  background: #2b2036e6;
+  text-align: center;
+  pointer-events: none;
+}
+#message:empty { display: none; }
+
+@media (max-width: 34rem) {
+  h1 { display: none; }
+  header { justify-content: space-between; }
+}
+
+@media (max-width: 22rem) {
+  .tries { display: none; }
+}
