@@ -4,6 +4,7 @@ import { LEVELS } from './levels'
 import { aimFromDrag, WORLD } from './physics'
 import { Progress } from './progress'
 import { GameScene, RESOLUTION } from './scene'
+import { Session } from './session'
 import { Speaker } from './sound'
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -12,10 +13,7 @@ const scene = new GameScene()
 const speaker = new Speaker()
 const progress = new Progress(LEVELS.length, storage())
 
-let current = progress.next
-let hasShot = false
-/** True from the end of a round until the next one starts, so a result counts once. */
-let isOver = false
+const session = new Session(progress, LEVELS.length)
 
 /** Even reading `localStorage` throws when a browser blocks it. */
 function storage(): Pick<Storage, 'getItem' | 'setItem'> {
@@ -40,7 +38,7 @@ function showStars(into: HTMLElement, earned: number) {
 function messageFor(): string {
   const { status, score, thrown, lost, stars, level } = scene.round
   if (status === 'won') {
-    if (current === LEVELS.length - 1) return `You knocked it all off! ${progress.totalStars} of ${LEVELS.length * 3} stars`
+    if (session.isLast) return `You knocked it all off! ${progress.totalStars} of ${LEVELS.length * 3} stars`
     const cleared = `Cleared with ${plural(thrown, 'yarn ball')}${lost ? `, plus ${lost} lost to clocks` : ''}!`
     return stars === 3 ? cleared : `${cleared} Use ${level.stars[stars === 2 ? 0 : 1]} for ${plural(stars + 1, 'star')}`
   }
@@ -48,33 +46,32 @@ function messageFor(): string {
     const left = level.goal - score
     return left <= 3 ? `So close! Just ${left} more to break` : `${left} more to break. Try again?`
   }
-  if (hasShot) return ''
-  if (current === 0 && progress.stars(0) === 0) return 'Drag back anywhere, then let go'
-  return LEVELS[current]!.name
+  if (session.hasThrown) return ''
+  if (session.current === 0 && progress.stars(0) === 0) return 'Drag back anywhere, then let go'
+  return LEVELS[session.current]!.name
 }
 
 function render() {
   const { yarnBalls, score, status, level, stars } = scene.round
   const won = status === 'won'
   const ended = won || status === 'lost'
-  if (ended && !isOver) {
-    isOver = true
+  if (session.finish(scene.round)) {
     speaker.play(won ? 'win' : 'lose')
-    if (won) progress.clear(current, stars)
+    if (picker.open) renderPicker() // the win may have just unlocked a level on show
   }
-  el('level').textContent = LEVELS[current]!.name
-  el('pick').textContent = `Level ${current + 1}`
+  el('level').textContent = LEVELS[session.current]!.name
+  el('pick').textContent = `Level ${session.current + 1}`
   el('yarn').textContent = String(yarnBalls)
   el('broken').textContent = `${score}/${level.goal}`
   const message = messageFor()
-  el('card').classList.toggle('name-only', message === LEVELS[current]!.name)
+  el('card').classList.toggle('name-only', message === LEVELS[session.current]!.name)
   if (el('message').textContent !== message) el('message').textContent = message
   el('stars').hidden = !won
   el('stars').setAttribute('aria-label', `${stars} of 3 stars`)
   showStars(el('stars'), stars)
   el('actions').hidden = !ended
   el('next').hidden = !won
-  el('next').textContent = current === LEVELS.length - 1 ? 'All levels' : 'Next level'
+  el('next').textContent = session.isLast ? 'All levels' : 'Next level'
   el('again').textContent = won ? 'Play again' : 'Try again'
 }
 
@@ -87,13 +84,14 @@ function renderSound() {
 
 function renderPicker() {
   el('total').textContent = `${progress.totalStars} of ${LEVELS.length * 3} stars`
+  const hadFocus = el('levels').contains(document.activeElement)
   el('levels').replaceChildren(...LEVELS.map((level, i) => {
     const button = document.createElement('button')
     const open = progress.isOpen(i)
     button.value = String(i)
     button.disabled = !open
     button.setAttribute('aria-label', `Level ${i + 1}, ${level.name}, ${open ? `${progress.stars(i)} of 3 stars` : 'locked'}`)
-    if (i === current) {
+    if (i === session.current) {
       button.setAttribute('aria-current', 'true')
       button.autofocus = true
     }
@@ -108,6 +106,7 @@ function renderPicker() {
     item.append(button)
     return item
   }))
+  if (hadFocus) el('levels').querySelector<HTMLElement>('[aria-current]')?.focus()
 }
 
 scene.onChange = render
@@ -120,9 +119,7 @@ scene.onReady = () => {
     onRelease: (dx, dy) => {
       const v = aimFromDrag(dx, dy)
       if (!v || scene.round.status !== 'ready') return scene.aim(null)
-      // How often friends retry each level shows where they get stuck.
-      if (!hasShot) progress.countTry(current)
-      hasShot = true
+      session.countThrow()
       scene.shoot(v)
     },
     onCancel: () => scene.aim(null),
@@ -130,14 +127,11 @@ scene.onReady = () => {
 
   function start(level: number) {
     cancelAim()
-    const isNew = level !== current || scene.round.level !== LEVELS[level]
-    current = level
-    hasShot = false
-    isOver = false
-    if (isNew) scene.setUp(LEVELS[level]!)
-    else scene.retry()
+    session.begin(level)
+    if (scene.round.level === LEVELS[level]) scene.retry()
+    else scene.setUp(LEVELS[level]!)
   }
-  const retry = () => start(current)
+  const retry = () => start(session.current)
   function openPicker() {
     cancelAim()
     renderPicker()
@@ -151,8 +145,8 @@ scene.onReady = () => {
   })
   el('again').addEventListener('click', retry)
   el('next').addEventListener('click', () => {
-    if (current === LEVELS.length - 1) openPicker()
-    else start(current + 1)
+    if (session.isLast) openPicker()
+    else start(session.after)
   })
   el('sound').addEventListener('click', () => {
     speaker.toggle()
@@ -177,7 +171,7 @@ scene.onReady = () => {
   })
 
   renderSound()
-  scene.setUp(LEVELS[current]!)
+  scene.setUp(LEVELS[session.current]!)
 }
 
 new Phaser.Game({

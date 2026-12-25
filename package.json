@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "deploy": "npm test && npm run build && cf deploy dist",
     "test": "vitest run",
+    "sweep": "VITE_SWEEP=1 vitest run test/levels.test.ts -t 'single throw'",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

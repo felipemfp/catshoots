@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { LEVELS, START } from '../src/levels'
 import { aimFromDrag, BALL_RADIUS, CUSHION_RADIUS, KINDS, WORLD, type Cushion, type Point } from '../src/physics'
 import { Round } from '../src/round'
-import { fire, type Drag } from './player'
+import { fire } from './player'
 
 // Ways this can fail:
 //  - a level can't be won, or three stars can't be earned
@@ -18,7 +18,16 @@ function toCushion(p: Point, c: Cushion) {
   return gap(p, { x: c.x1 + ex * t, y: c.y1 + ey * t })
 }
 
+/** Pixels between throws. `npm run sweep` tries every one, which takes minutes. */
+const SWEEP = Number(import.meta.env.VITE_SWEEP ?? 10)
+
 it('has ten levels', () => expect(LEVELS).toHaveLength(10))
+
+it('Soft Landing survives the throw that once cleared it alone', () => {
+  const r = new Round(LEVELS.find((l) => l.name === 'Soft Landing')!)
+  fire(r, [-84, 118])
+  expect(r.status).not.toBe('won')
+})
 
 it('Chain Reaction lets one can set off a second, and that one a third', () => {
   const level = LEVELS.find((l) => l.name === 'Chain Reaction')!
@@ -40,19 +49,18 @@ describe.each(LEVELS)('$name', (level) => {
     expect(r.status).toBe('won')
     expect(r.stars).toBe(3)
   })
-  it('never falls to a single shot', () => {
-    const drags: Drag[] = []
-    for (let dx = -160; dx <= 0; dx += 8) for (let dy = -80; dy <= 160; dy += 8) drags.push([dx, dy])
-    for (const drag of drags) {
+  it('never falls to a single throw', () => {
+    for (let dx = -160; dx <= 160; dx += SWEEP) for (let dy = -160; dy <= 160; dy += SWEEP) {
       const r = new Round(level)
-      fire(r, drag)
-      expect(r.status, `drag ${drag}`).not.toBe('won')
+      fire(r, [dx, dy])
+      if (r.status === 'won') expect.fail(`the drag ${dx},${dy} clears it`)
     }
-  })
+  }, 300_000)
   it('can earn one, two or three stars', () => {
     const [three, two] = level.stars
     expect(three).toBeLessThan(two)
     expect(two).toBeLessThan(level.yarnBalls)
+    expect(three, 'three stars should take a near-best game').toBeLessThanOrEqual(level.solution.length + 1)
   })
   it('keeps every object apart, on its shelf and in view', () => {
     const { breakables, shelves, cushions } = level

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import source from '../src/physics?raw'
 import {
   aimFromDrag, BLAST, KINDS, launch, MAX_DRAG, MAX_SPEED, MIN_DRAG, previewPath, step, STEP, WORLD,
   type Breakable, type Flight, type Level,
@@ -130,6 +131,13 @@ describe('soda cans', () => {
     const { events } = blast([{ kind: 'can', x: 250, y: 300 }, { kind: 'mug', x: 225, y: 340 }])
     expect(events.map(([i]) => i).sort()).toEqual([0, 1, 2])
   })
+  it('break every neighbor, however many there are', () => {
+    const ring: Breakable[] = [0, 1, 2, 3, 4, 5].map((i) => ({
+      kind: 'mug', x: 200 + 70 * Math.cos((i * Math.PI) / 3), y: 300 + 70 * Math.sin((i * Math.PI) / 3),
+    }))
+    const { broken } = blast(ring.filter((m) => m.x > 170))
+    expect(broken.size).toBe(1 + ring.filter((m) => m.x > 170).length)
+  })
   it('do not slow the yarn ball for what the blast breaks', () => {
     const vase: Breakable = { kind: 'vase', x: 200, y: 370 }
     expect(blast([vase]).f).toEqual(blast([]).f)
@@ -260,4 +268,11 @@ describe('aim preview', () => {
     previewPath(l, { vx: 900, vy: 0 }, broken)
     expect(broken.size).toBe(0)
   })
+})
+
+it('uses only math that every browser rounds the same way', () => {
+  const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')
+  const used = [...new Set([...code.matchAll(/Math\.(\w+)/g)].map((m) => m[1]))].sort()
+  expect(used).toEqual(['max', 'min', 'sqrt'])
+  expect(code).not.toMatch(/\*\*|Date|performance/)
 })
