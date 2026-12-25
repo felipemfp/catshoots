@@ -1,0 +1,133 @@
+// The hairball simulation. No Phaser and no DOM, so it runs in tests as is.
+//
+// Same shot, same result: fixed steps, no randomness, and only + - * / and sqrt,
+// which every browser must round identically. Math.sin, cos and hypot may differ
+// between browsers, so don't use them here.
+
+export const WORLD = { width: 960, height: 540 }
+export const STEP = 1 / 240
+export const GRAVITY = 900
+export const MAX_SPEED = 1100
+export const BALL_RADIUS = 10
+export const CUSHION_RADIUS = 12
+
+/** Drag lengths in CSS pixels, so aiming feels the same at any screen size. */
+export const MAX_DRAG = 160
+export const MIN_DRAG = 12
+
+/** `loss` is the share of speed a break costs. */
+export const KINDS = {
+  mug: { radius: 18, loss: 0.05 },
+  vase: { radius: 25, loss: 0.3 },
+} as const
+
+const BOUNCE_KEEP = 0.9
+const PREVIEW_SHARE = 0.2
+const MAX_STEPS = 8 / STEP
+/** Below this speed after a bounce, the hairball has come to rest. */
+const REST_SPEED = 40
+const MARGIN = 40
+
+export type Kind = keyof typeof KINDS
+export interface Point { x: number; y: number }
+export interface Velocity { vx: number; vy: number }
+export interface Breakable extends Point { kind: Kind }
+export interface Cushion { x1: number; y1: number; x2: number; y2: number }
+export interface Level {
+  start: Point
+  hairballs: number
+  goal: number
+  breakables: readonly Breakable[]
+  cushions: readonly Cushion[]
+}
+export interface Flight extends Point, Velocity { steps: number; done: boolean }
+export type FlightEvent = { type: 'break'; index: number } | { type: 'bounce'; index: number }
+
+/** Slingshot aim: the shot goes opposite to the drag. Null means too short to count. */
+export function aimFromDrag(dx: number, dy: number): Velocity | null {
+  const length = Math.sqrt(dx * dx + dy * dy)
+  if (length < MIN_DRAG) return null
+  const speed = (Math.min(length, MAX_DRAG) / MAX_DRAG) * MAX_SPEED
+  return { vx: (-dx / length) * speed, vy: (-dy / length) * speed }
+}
+
+export function launch(level: Level, v: Velocity): Flight {
+  return { x: level.start.x, y: level.start.y, vx: v.vx, vy: v.vy, steps: 0, done: false }
+}
+
+/** Moves the flight one step and adds anything it breaks to `broken`. */
+export function step(f: Flight, level: Level, broken: Set<number>): FlightEvent[] {
+  const events: FlightEvent[] = []
+  if (f.done) return events
+
+  f.vy += GRAVITY * STEP
+  f.x += f.vx * STEP
+  f.y += f.vy * STEP
+  f.steps++
+
+  level.breakables.forEach((b, index) => {
+    if (broken.has(index)) return
+    const { radius, loss } = KINDS[b.kind]
+    const dx = f.x - b.x
+    const dy = f.y - b.y
+    const reach = radius + BALL_RADIUS
+    if (dx * dx + dy * dy >= reach * reach) return
+    broken.add(index)
+    f.vx *= 1 - loss
+    f.vy *= 1 - loss
+    events.push({ type: 'break', index })
+  })
+
+  level.cushions.forEach((c, index) => {
+    if (bounce(f, c)) events.push({ type: 'bounce', index })
+  })
+
+  const outside = f.x < -MARGIN || f.x > WORLD.width + MARGIN || f.y > WORLD.height + MARGIN
+  if (outside || f.steps >= MAX_STEPS) f.done = true
+  return events
+}
+
+function bounce(f: Flight, c: Cushion): boolean {
+  const ex = c.x2 - c.x1
+  const ey = c.y2 - c.y1
+  const along = ((f.x - c.x1) * ex + (f.y - c.y1) * ey) / (ex * ex + ey * ey)
+  const t = Math.max(0, Math.min(1, along))
+  const px = c.x1 + ex * t
+  const py = c.y1 + ey * t
+  const dx = f.x - px
+  const dy = f.y - py
+  const distance = Math.sqrt(dx * dx + dy * dy)
+  const reach = CUSHION_RADIUS + BALL_RADIUS
+  if (distance >= reach || distance === 0) return false
+
+  const nx = dx / distance
+  const ny = dy / distance
+  const into = f.vx * nx + f.vy * ny
+  if (into >= 0) return false // already leaving
+
+  f.vx = (f.vx - 2 * into * nx) * BOUNCE_KEEP
+  f.vy = (f.vy - 2 * into * ny) * BOUNCE_KEEP
+  f.x = px + nx * reach
+  f.y = py + ny * reach
+  if (f.vx * f.vx + f.vy * f.vy < REST_SPEED * REST_SPEED) f.done = true
+  return true
+}
+
+/**
+ * The first stretch of the real shot. Its length comes from the arc in empty air,
+ * so the number of dots never gives away what the shot will hit later.
+ */
+export function previewPath(level: Level, v: Velocity, broken: ReadonlySet<number>): Point[] {
+  const open: Level = { ...level, breakables: [], cushions: [] }
+  const free = launch(open, v)
+  while (!free.done) step(free, open, new Set())
+
+  const real = launch(level, v)
+  const trial = new Set(broken)
+  const path: Point[] = [{ x: real.x, y: real.y }]
+  while (!real.done && path.length < free.steps * PREVIEW_SHARE) {
+    step(real, level, trial)
+    path.push({ x: real.x, y: real.y })
+  }
+  return path
+}
