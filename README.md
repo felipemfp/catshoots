@@ -42,6 +42,7 @@ npm run deploy
 - `src/arm.ts` and `src/thrower.ts`: how the cat throws. Tune the flight pace and swing time in `thrower.ts`.
 - `src/scene.ts`: Phaser drawing and the game loop.
 - `src/aim.ts`: drag to aim, with mouse or touch.
+- `art/share.svg`: the picture chat apps show beside a shared link. The build turns it into `share.png`.
 
 ## Change a level
 

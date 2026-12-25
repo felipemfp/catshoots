@@ -16,6 +16,7 @@
     "phaser": "^4.3.0"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "cf": "^1.4.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
