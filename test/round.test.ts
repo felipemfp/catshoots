@@ -1,30 +1,35 @@
 import { describe, expect, it } from 'vitest'
-import { aimFromDrag, type Level } from '../src/physics'
+import { type Breakable, type Level } from '../src/physics'
 import { Round } from '../src/round'
-import { LEVEL, SOLUTION } from '../src/level'
 
 // Ways this can fail:
 //  - firing twice at once, or with no yarn balls left
 //  - losing while the last yarn ball is still flying
 //  - the frame rate changes the outcome
-//  - the shipped level can't be won, or falls to a single shot
+//  - a jar or clock pays out wrong, twice, or takes yarn balls below zero
+//  - a jar broken by the last yarn ball doesn't save the round
+//  - clocks or domes count toward the goal
+//  - stars don't match the yarn balls used
 
-const small: Level = {
-  start: { x: 100, y: 300 }, yarnBalls: 2, goal: 1,
-  breakables: [{ kind: 'mug', x: 300, y: 300 }], cushions: [],
-}
+const small = (over: Partial<Level> = {}): Level => ({
+  start: { x: 100, y: 300 }, yarnBalls: 2, goal: 1, stars: [1, 2],
+  breakables: [{ kind: 'mug', x: 300, y: 300 }], cushions: [], ...over,
+})
+const at = (kind: Breakable['kind'], x = 200, y = 300): Breakable => ({ kind, x, y })
 const finish = (r: Round, ms = 1000 / 60) => { while (r.flight) r.advance(ms) }
+const hit = (r: Round) => { r.shoot({ vx: 900, vy: -60 }); finish(r) }
+const miss = (r: Round) => { r.shoot({ vx: 0, vy: -100 }); finish(r) }
 
 describe('round', () => {
   it('allows one yarn ball in the air and spends one per shot', () => {
-    const r = new Round(small)
+    const r = new Round(small())
     expect(r.shoot({ vx: 0, vy: -100 })).toBe(true)
     expect(r.shoot({ vx: 0, vy: -100 })).toBe(false)
     expect(r.yarnBalls).toBe(1)
   })
   it('is lost only once the last yarn ball has landed', () => {
-    const r = new Round(small)
-    r.shoot({ vx: 0, vy: -100 }); finish(r)
+    const r = new Round(small())
+    miss(r)
     expect(r.status).toBe('ready')
     r.shoot({ vx: 0, vy: -100 })
     expect(r.status).toBe('flying')
@@ -33,76 +38,88 @@ describe('round', () => {
     expect(r.shoot({ vx: 0, vy: -100 })).toBe(false)
   })
   it('is won when the last yarn ball reaches the goal', () => {
-    const r = new Round(small)
-    r.shoot({ vx: 0, vy: -100 }); finish(r)
-    r.shoot({ vx: 900, vy: -100 }); finish(r)
+    const r = new Round(small())
+    miss(r); hit(r)
     expect(r.status).toBe('won')
   })
   it('gives the same result at any frame rate', () => {
+    const level = small({
+      goal: 9,
+      breakables: [at('mug'), at('can', 330, 310), at('vase', 380, 320), at('jar', 450, 330), at('clock', 520, 350)],
+      cushions: [{ x1: 700, y1: 200, x2: 700, y2: 500 }],
+    })
     const play = (ms: number) => {
-      const r = new Round(LEVEL)
-      r.shoot(aimFromDrag(...SOLUTION[0]!)!); finish(r, ms)
-      return { broken: [...r.broken], trail: r.lastPath }
+      const r = new Round(level)
+      r.shoot({ vx: 900, vy: -60 }); finish(r, ms)
+      return { broken: [...r.broken], trail: r.lastPath, left: r.yarnBalls }
     }
+    expect(play(1000 / 60).broken.length).toBeGreaterThan(1)
     expect(play(1000 / 144)).toEqual(play(1000 / 60))
     expect(play(1000 / 20)).toEqual(play(1000 / 60))
   })
 })
 
-describe('the shipped level', () => {
-  it('can be won with its yarn balls', () => {
-    const r = new Round(LEVEL)
-    for (const drag of SOLUTION) { r.shoot(aimFromDrag(...drag)!); finish(r) }
-    expect(SOLUTION.length).toBeLessThanOrEqual(LEVEL.yarnBalls)
-    expect(r.status).toBe('won')
+describe('yarn jars', () => {
+  it('give one yarn ball back and count toward the goal', () => {
+    const r = new Round(small({ breakables: [at('jar')] }))
+    hit(r)
+    expect([r.yarnBalls, r.score, r.status]).toEqual([2, 1, 'won'])
   })
-  it('never falls to a single shot', () => {
-    // [-84, 118] is the best of all 38,571 whole-pixel drags: it breaks 11.
-    const drags: [number, number][] = [[-84, 118]]
-    for (let dx = -160; dx <= 0; dx += 8) for (let dy = -80; dy <= 160; dy += 8) drags.push([dx, dy])
-    for (const [dx, dy] of drags) {
-      const aim = aimFromDrag(dx, dy)
-      if (!aim) continue
-      const r = new Round(LEVEL)
-      r.shoot(aim); finish(r, 100)
-      expect(r.status, `drag ${dx},${dy}`).not.toBe('won')
-    }
+  it('keep the round going when the last yarn ball breaks one', () => {
+    const r = new Round(small({ yarnBalls: 1, goal: 2, breakables: [at('jar'), at('mug', 200, 100)] }))
+    hit(r)
+    expect([r.yarnBalls, r.status]).toEqual([1, 'ready'])
   })
-  // The first version could be won by a perfect player but not by Felipe.
-  it('is beatable, but not a giveaway, for someone with imperfect aim', () => {
-    const wins = casualWinRate(150)
-    expect(wins).toBeGreaterThan(0.45)
-    expect(wins).toBeLessThan(0.85)
-  }, 30_000) // under a second normally, longer on a busy machine
+  it('pay out when a can breaks them', () => {
+    const r = new Round(small({ goal: 9, breakables: [at('can'), at('jar', 200, 350)] }))
+    hit(r)
+    expect(r.yarnBalls).toBe(2)
+  })
 })
 
-/** Share of games won by a player who picks the best of 4 imagined shots, then misses it by about 10px. */
-function casualWinRate(games: number): number {
-  let seed = 1
-  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32
-  const miss = () => 10 * Math.sqrt(-2 * Math.log(random() + 1e-12)) * Math.cos(2 * Math.PI * random())
-  const fire = (r: Round, dx: number, dy: number) => {
-    const aim = aimFromDrag(dx, dy)
-    if (aim) { r.shoot(aim); finish(r, 100) }
+describe('alarm clocks', () => {
+  it('cost one yarn ball, once, and never count toward the goal', () => {
+    const r = new Round(small({ yarnBalls: 4, breakables: [at('clock'), at('mug', 200, 100)] }))
+    hit(r)
+    expect([r.yarnBalls, r.score, r.status]).toEqual([2, 0, 'ready'])
+    hit(r)
+    expect(r.yarnBalls).toBe(1)
+  })
+  it('never take yarn balls below zero', () => {
+    const r = new Round(small({ yarnBalls: 1, breakables: [at('clock'), at('mug', 200, 100)] }))
+    hit(r)
+    expect([r.yarnBalls, r.status]).toEqual([0, 'lost'])
+  })
+})
+
+it('a broken dome does not count toward the goal', () => {
+  const r = new Round(small({ breakables: [at('vase', 300, 309), at('dome', 300)] }))
+  hit(r)
+  expect([r.broken.size, r.score, r.status]).toEqual([1, 0, 'ready'])
+})
+
+describe('stars', () => {
+  const level = (over: Partial<Level> = {}) => small({ yarnBalls: 5, stars: [2, 3], ...over })
+  const after = (misses: number, l = level()) => {
+    const r = new Round(l)
+    for (let i = 0; i < misses; i++) miss(r)
+    hit(r)
+    return r
   }
-  let won = 0
-  for (let g = 0; g < games; g++) {
-    const r = new Round(LEVEL)
-    while (r.status === 'ready') {
-      let best = { count: -1, dx: 0, dy: 0 }
-      for (let k = 0; k < 4; k++) {
-        const angle = ((-5 + random() * 70) * Math.PI) / 180
-        const length = 90 + random() * 70
-        const dx = -Math.cos(angle) * length
-        const dy = Math.sin(angle) * length
-        const imagined = new Round(LEVEL)
-        r.broken.forEach((i) => imagined.broken.add(i))
-        fire(imagined, dx, dy)
-        if (imagined.broken.size > best.count) best = { count: imagined.broken.size, dx, dy }
-      }
-      fire(r, best.dx + miss(), best.dy + miss())
-    }
-    if (r.status === 'won') won++
-  }
-  return won / games
-}
+  it('drop as more yarn balls are used', () => {
+    expect([0, 1, 2, 3, 4].map((n) => after(n).stars)).toEqual([3, 3, 2, 1, 1])
+    expect(after(2).used).toBe(3)
+  })
+  it('are zero until the level is won', () => {
+    const r = new Round(level())
+    expect(r.stars).toBe(0)
+    miss(r)
+    expect(r.stars).toBe(0)
+  })
+  it('count a yarn ball lost to a clock as used, and ignore ones a jar gave back', () => {
+    const clock = after(1, level({ breakables: [at('clock'), at('mug', 240)] }))
+    expect([clock.used, clock.stars]).toEqual([3, 2])
+    const jar = after(1, level({ breakables: [at('jar')] }))
+    expect([jar.used, jar.stars]).toEqual([2, 3])
+  })
+})

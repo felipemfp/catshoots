@@ -1,4 +1,4 @@
-import { LEVEL } from './level'
+import { START } from './levels'
 import { MAX_SPEED, type Point, type Velocity } from './physics'
 
 // How the cat stands and throws. Only for show: the shot itself is in physics.ts.
@@ -7,8 +7,7 @@ import { MAX_SPEED, type Point, type Velocity } from './physics'
 /** Joint angles in degrees, clockwise from pointing right. `lean` tips the whole cat forward. */
 export interface Pose { upper: number; fore: number; lean: number }
 
-const { start } = LEVEL
-export const FACE = { x: start.x - 54, y: start.y - 6, rx: 31, ry: 27 }
+export const FACE = { x: START.x - 54, y: START.y - 6, rx: 31, ry: 27 }
 /** The cat leans from its feet. */
 export const FEET: Point = { x: FACE.x - 2, y: FACE.y + 114 }
 const SHOULDER: Point = { x: FACE.x + 3, y: FACE.y + 41 }
@@ -26,7 +25,7 @@ const COCKED_HARD: Pose = { upper: 184, fore: -117, lean: -6 }
 /** The arm carries on down and across after letting go. */
 export const FOLLOW_THROUGH: Pose = { upper: 395, fore: 62, lean: 7 }
 /** The paw is exactly where the shot starts. */
-export const RELEASE: Pose = reachFor(start, 5)
+export const RELEASE: Pose = reachFor(START, 5)
 
 export function joints({ upper, fore, lean }: Pose): { shoulder: Point; elbow: Point; hand: Point } {
   const shoulder = leaned(SHOULDER, lean)

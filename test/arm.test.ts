@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FACE, joints, RELEASE, REST, swing, windUp, type Pose } from '../src/arm'
-import { LEVEL } from '../src/level'
+import { START } from '../src/levels'
 import { aimFromDrag, BALL_RADIUS, type Velocity } from '../src/physics'
 
 // Ways this can fail:
@@ -22,10 +22,10 @@ const throwPath = (from: Pose) => Array.from({ length: 61 }, (_, i) => hand(swin
 describe('throwing arm', () => {
   it('lets go exactly where the shot starts, whatever the wind-up', () => {
     for (const from of [REST, ...aims.map(windUp)]) {
-      expect(hand(swing(from, 1)).x).toBeCloseTo(LEVEL.start.x, 6)
-      expect(hand(swing(from, 1)).y).toBeCloseTo(LEVEL.start.y, 6)
+      expect(hand(swing(from, 1)).x).toBeCloseTo(START.x, 6)
+      expect(hand(swing(from, 1)).y).toBeCloseTo(START.y, 6)
     }
-    expect(hand(RELEASE).x).toBeCloseTo(LEVEL.start.x, 6)
+    expect(hand(RELEASE).x).toBeCloseTo(START.x, 6)
   })
   it('moves smoothly from the wind-up to letting go', () => {
     for (const v of aims) {
