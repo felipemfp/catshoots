@@ -2,6 +2,8 @@
 
 A cat spits hairballs at things on shelves. Drag back anywhere, let go, and break enough before you run out.
 
+**Play it:** https://catshoots.felipemfp.dev
+
 This is the one-level prototype. The idea and what it has to prove are in [docs/ideas/knock-it-off.md](docs/ideas/knock-it-off.md).
 
 ## Run it
@@ -14,6 +16,16 @@ npm run dev
 To play on a phone on the same Wi-Fi, run `npm run dev -- --host` and open the Network address it prints.
 
 `npm test` runs the physics and level tests. `npm run build` type-checks and writes the site to `dist/`.
+
+## Publish it
+
+The site runs on Cloudflare as a Worker called `catshoots`, set up in `cloudflare.config.ts`. With the [`cf` CLI](https://developers.cloudflare.com/cf/) installed and signed in:
+
+```bash
+npm run deploy
+```
+
+This tests, builds and replaces the live version. Merging to `main` does not publish.
 
 ## Where things are
 

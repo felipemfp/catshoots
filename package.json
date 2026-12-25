@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "deploy": "npm test && npm run build && cf deploy dist",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
