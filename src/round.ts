@@ -2,29 +2,29 @@ import { launch, step, STEP, type Flight, type FlightEvent, type Level, type Poi
 
 export type Status = 'ready' | 'flying' | 'won' | 'lost'
 
-/** One try at a level: hairballs left, what is broken, and whether it is over. */
+/** One try at a level: yarn balls left, what is broken, and whether it is over. */
 export class Round {
   readonly level: Level
   readonly broken = new Set<number>()
-  hairballs: number
+  yarnBalls: number
   flight: Flight | null = null
   lastPath: Point[] = []
   private unspentMs = 0
 
   constructor(level: Level) {
     this.level = level
-    this.hairballs = level.hairballs
+    this.yarnBalls = level.yarnBalls
   }
 
   get status(): Status {
     if (this.flight) return 'flying'
     if (this.broken.size >= this.level.goal) return 'won'
-    return this.hairballs > 0 ? 'ready' : 'lost'
+    return this.yarnBalls > 0 ? 'ready' : 'lost'
   }
 
   shoot(v: Velocity): boolean {
     if (this.status !== 'ready') return false
-    this.hairballs--
+    this.yarnBalls--
     this.unspentMs = 0
     this.flight = launch(this.level, v)
     this.lastPath = [{ x: this.flight.x, y: this.flight.y }]

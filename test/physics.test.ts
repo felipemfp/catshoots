@@ -6,16 +6,16 @@ import {
 
 // Ways this can fail:
 //  - the same shot gives different results
-//  - a fast hairball skips through an object between two steps
-//  - one object is broken, or slows the hairball, more than once
+//  - a fast yarn ball skips through an object between two steps
+//  - one object is broken, or slows the yarn ball, more than once
 //  - light and heavy objects cost the wrong amount of speed
-//  - a cushion bounces at the wrong angle, traps the hairball or adds speed
+//  - a cushion bounces at the wrong angle, traps the yarn ball or adds speed
 //  - a flight never ends
 //  - the aim dots disagree with the real shot, or show too much of it
 //  - a tap counts as a shot, or a long drag exceeds full power
 
 const level = (over: Partial<Level> = {}): Level => ({
-  start: { x: 100, y: 300 }, hairballs: 3, goal: 1, breakables: [], cushions: [], ...over,
+  start: { x: 100, y: 300 }, yarnBalls: 3, goal: 1, breakables: [], cushions: [], ...over,
 })
 const speed = (f: Flight) => Math.sqrt(f.vx * f.vx + f.vy * f.vy)
 
@@ -53,7 +53,7 @@ describe('aiming', () => {
 })
 
 describe('breaking objects', () => {
-  // A hairball placed just short of one object, so gravity barely matters.
+  // A yarn ball placed just short of one object, so gravity barely matters.
   const loss = (kind: 'mug' | 'vase') => {
     const l = level({ breakables: [{ kind, x: 160, y: 300 }] })
     const f = launch(l, { vx: 800, vy: 0 })
@@ -109,20 +109,20 @@ describe('cushions', () => {
       if (f.done) throw new Error('missed')
     }
   })
-  it('never lets the hairball through, from any angle', () => {
+  it('never lets the yarn ball through, from any angle', () => {
     const l = level({ cushions: [{ x1: 300, y1: -4000, x2: 300, y2: 4000 }] })
     for (let vy = -1000; vy <= 1000; vy += 50) {
       const { path } = fly(l, 450, vy)
       expect(Math.max(...path.map((p) => p.x))).toBeLessThan(300)
     }
   })
-  it('leaves a hairball alone once it is moving away', () => {
+  it('leaves a yarn ball alone once it is moving away', () => {
     const l = level({ start: { x: 300, y: 285 }, cushions: [{ x1: 200, y1: 300, x2: 400, y2: 300 }] })
     const f = launch(l, { vx: 0, vy: -500 })
     expect(step(f, l, new Set())).toEqual([])
     expect(f.vy).toBeLessThan(-490)
   })
-  it('ends the flight soon after the hairball comes to rest', () => {
+  it('ends the flight soon after the yarn ball comes to rest', () => {
     const l = level({ cushions: [{ x1: 0, y1: 400, x2: 960, y2: 400 }] })
     const { f, steps } = fly(l, 0, 0)
     expect(f.done).toBe(true)

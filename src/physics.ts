@@ -1,4 +1,4 @@
-// The hairball simulation. No Phaser and no DOM, so it runs in tests as is.
+// The yarn ball simulation. No Phaser and no DOM, so it runs in tests as is.
 //
 // Same shot, same result: fixed steps, no randomness, and only + - * / and sqrt,
 // which every browser must round identically. Math.sin, cos and hypot may differ
@@ -24,7 +24,7 @@ export const KINDS = {
 const BOUNCE_KEEP = 0.9
 const PREVIEW_SHARE = 0.2
 const MAX_STEPS = 8 / STEP
-/** Below this speed after a bounce, the hairball has come to rest. */
+/** Below this speed after a bounce, the yarn ball has come to rest. */
 const REST_SPEED = 40
 const MARGIN = 40
 
@@ -35,7 +35,7 @@ export interface Breakable extends Point { kind: Kind }
 export interface Cushion { x1: number; y1: number; x2: number; y2: number }
 export interface Level {
   start: Point
-  hairballs: number
+  yarnBalls: number
   goal: number
   breakables: readonly Breakable[]
   cushions: readonly Cushion[]

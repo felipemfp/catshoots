@@ -4,7 +4,7 @@ import { aimFromDrag } from '../src/physics'
 import { FOLLOW_MS, PACE, SWING_MS, Thrower } from '../src/thrower'
 
 // Ways this can fail:
-//  - the hairball flies before the paw lets go, or never flies
+//  - the yarn ball flies before the paw lets go, or never flies
 //  - time is lost or gained when a frame straddles the release
 //  - a second throw soon after the first runs the arm backwards
 //  - Retry leaves the arm stuck mid-throw
@@ -21,7 +21,7 @@ const cocked = () => {
 }
 
 describe('thrower', () => {
-  it('holds the hairball until the paw lets go, then flies it at full pace', () => {
+  it('holds the yarn ball until the paw lets go, then flies it at full pace', () => {
     const t = cocked()
     t.release(aim)
     expect(t.update(SWING_MS - 1, null, true)).toBe(0)

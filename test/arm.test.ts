@@ -4,10 +4,10 @@ import { LEVEL } from '../src/level'
 import { aimFromDrag, BALL_RADIUS, type Velocity } from '../src/physics'
 
 // Ways this can fail:
-//  - the hairball leaves the paw somewhere other than where the shot starts, and jumps
+//  - the yarn ball leaves the paw somewhere other than where the shot starts, and jumps
 //  - the paw teleports partway through the throw
 //  - the throw goes underarm
-//  - the paw or hairball hides the eyes while the player is aiming
+//  - the paw or yarn ball hides the eyes while the player is aiming
 //  - a strong shot winds up no further than a weak one
 
 const aims: Velocity[] = []

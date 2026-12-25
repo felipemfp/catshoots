@@ -28,10 +28,10 @@ function countTry() {
 }
 
 function messageFor(): string {
-  const { status, broken, hairballs } = scene.round
+  const { status, broken, yarnBalls } = scene.round
   if (status === 'won') {
-    const used = LEVEL.hairballs - hairballs
-    return `Cleared in ${used} hairballs! Can you use fewer?`
+    const used = LEVEL.yarnBalls - yarnBalls
+    return `Cleared in ${used} yarn balls! Can you use fewer?`
   }
   if (status === 'lost') {
     const left = LEVEL.goal - broken.size
@@ -41,8 +41,8 @@ function messageFor(): string {
 }
 
 function render() {
-  const { hairballs, broken, status } = scene.round
-  el('hairballs').textContent = String(hairballs)
+  const { yarnBalls, broken, status } = scene.round
+  el('yarn').textContent = String(yarnBalls)
   el('broken').textContent = `${broken.size}/${LEVEL.goal}`
   el('tries').textContent = String(tries)
   retryButton.textContent = status === 'won' || status === 'lost' ? 'Play again' : 'Retry'

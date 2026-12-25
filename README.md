@@ -1,6 +1,6 @@
 # Knock It Off
 
-A cat throws hairballs at things on shelves. Drag back anywhere, let go, and break enough before you run out.
+A cat throws yarn balls at things on shelves. Drag back anywhere, let go, and break enough before you run out.
 
 **Play it:** https://catshoots.felipemfp.dev
 
@@ -29,8 +29,8 @@ This tests, builds and replaces the live version. Merging to `main` does not pub
 
 ## Where things are
 
-- `src/physics.ts`: the hairball simulation and our weight rules, with no Phaser. Tune speeds and slowdown here.
-- `src/round.ts`: hairballs left, what is broken, win or lose.
+- `src/physics.ts`: the yarn ball simulation and our weight rules, with no Phaser. Tune speeds and slowdown here.
+- `src/round.ts`: yarn balls left, what is broken, win or lose.
 - `src/level.ts`: the level, plus a solution that a test plays to prove it can be won.
 - `src/arm.ts` and `src/thrower.ts`: how the cat throws. Tune the flight pace and swing time in `thrower.ts`.
 - `src/scene.ts`: Phaser drawing and the game loop.

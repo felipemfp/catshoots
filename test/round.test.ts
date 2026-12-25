@@ -4,25 +4,25 @@ import { Round } from '../src/round'
 import { LEVEL, SOLUTION } from '../src/level'
 
 // Ways this can fail:
-//  - firing twice at once, or with no hairballs left
-//  - losing while the last hairball is still flying
+//  - firing twice at once, or with no yarn balls left
+//  - losing while the last yarn ball is still flying
 //  - the frame rate changes the outcome
 //  - the shipped level can't be won, or falls to a single shot
 
 const small: Level = {
-  start: { x: 100, y: 300 }, hairballs: 2, goal: 1,
+  start: { x: 100, y: 300 }, yarnBalls: 2, goal: 1,
   breakables: [{ kind: 'mug', x: 300, y: 300 }], cushions: [],
 }
 const finish = (r: Round, ms = 1000 / 60) => { while (r.flight) r.advance(ms) }
 
 describe('round', () => {
-  it('allows one hairball in the air and spends one per shot', () => {
+  it('allows one yarn ball in the air and spends one per shot', () => {
     const r = new Round(small)
     expect(r.shoot({ vx: 0, vy: -100 })).toBe(true)
     expect(r.shoot({ vx: 0, vy: -100 })).toBe(false)
-    expect(r.hairballs).toBe(1)
+    expect(r.yarnBalls).toBe(1)
   })
-  it('is lost only once the last hairball has landed', () => {
+  it('is lost only once the last yarn ball has landed', () => {
     const r = new Round(small)
     r.shoot({ vx: 0, vy: -100 }); finish(r)
     expect(r.status).toBe('ready')
@@ -32,7 +32,7 @@ describe('round', () => {
     expect(r.status).toBe('lost')
     expect(r.shoot({ vx: 0, vy: -100 })).toBe(false)
   })
-  it('is won when the last hairball reaches the goal', () => {
+  it('is won when the last yarn ball reaches the goal', () => {
     const r = new Round(small)
     r.shoot({ vx: 0, vy: -100 }); finish(r)
     r.shoot({ vx: 900, vy: -100 }); finish(r)
@@ -50,10 +50,10 @@ describe('round', () => {
 })
 
 describe('the shipped level', () => {
-  it('can be won with its hairballs', () => {
+  it('can be won with its yarn balls', () => {
     const r = new Round(LEVEL)
     for (const drag of SOLUTION) { r.shoot(aimFromDrag(...drag)!); finish(r) }
-    expect(SOLUTION.length).toBeLessThanOrEqual(LEVEL.hairballs)
+    expect(SOLUTION.length).toBeLessThanOrEqual(LEVEL.yarnBalls)
     expect(r.status).toBe('won')
   })
   it('never falls to a single shot', () => {

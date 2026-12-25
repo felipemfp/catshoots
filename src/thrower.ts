@@ -16,7 +16,7 @@ export class Thrower {
   private swinging: { from: Pose; cocked: Pose; ms: number } | null = null
   private followMs = 0
 
-  /** True from release until the hairball leaves the paw. */
+  /** True from release until the yarn ball leaves the paw. */
   get holding(): boolean {
     return this.swinging !== null
   }
