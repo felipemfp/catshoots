@@ -57,6 +57,12 @@ describe('round', () => {
     expect(play(1000 / 144)).toEqual(play(1000 / 60))
     expect(play(1000 / 20)).toEqual(play(1000 / 60))
   })
+  it('starts a new trail with each throw', () => {
+    const r = new Round(small())
+    miss(r)
+    r.shoot({ vx: 0, vy: -100 })
+    expect(r.lastPath).toEqual([{ x: 100, y: 300 }])
+  })
   it('flies at the same speed at any frame rate', () => {
     const steps = (ms: number) => {
       const r = new Round(small())

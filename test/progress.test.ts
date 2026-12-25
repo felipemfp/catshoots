@@ -64,6 +64,23 @@ describe('progress', () => {
     expect([after.stars(0), after.tries(0)]).toEqual([3, 2])
     expect(b.isOpen(1)).toBe(true)
   })
+  it('keeps better stars from another tab when this one clears with fewer', () => {
+    const storage = memory()
+    const a = new Progress(10, storage)
+    const b = new Progress(10, storage)
+    b.countTry(0)
+    a.clear(0, 3)
+    b.clear(0, 1)
+    expect(new Progress(10, storage).stars(0)).toBe(3)
+  })
+  it('shows what another tab unlocked once it catches up', () => {
+    const storage = memory()
+    const a = new Progress(10, storage)
+    const b = new Progress(10, storage)
+    a.clear(0, 3)
+    b.catchUp()
+    expect([b.stars(0), b.isOpen(1)]).toEqual([3, true])
+  })
   it('reads saves from version 1.0', () => {
     // Written out in full on purpose: changing the key or shape would wipe everyone's progress.
     const p = new Progress(10, memory({ 'knock-it-off:progress': '{"stars":[3,1,0,0,0,0,0,0,0,0],"tries":[1,4,2,0,0,0,0,0,0,0]}' }))
@@ -72,7 +89,6 @@ describe('progress', () => {
   it('stays on the last level once everything is cleared', () => {
     const p = new Progress(2, memory())
     p.clear(0, 1); p.clear(1, 1)
-    expect(p.finished).toBe(true)
     expect(p.next).toBe(1)
   })
   it('starts fresh from storage it cannot use', () => {

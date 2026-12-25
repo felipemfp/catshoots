@@ -39,6 +39,7 @@ export class GameScene extends Phaser.Scene {
   private aiming: Velocity | null = null
   private level: GameLevel = LEVELS[0]!
   private objects: Graphics[] = []
+  private callOuts: Phaser.GameObjects.Text[] = []
   private shelfArt!: Graphics
   private objectArt!: Phaser.GameObjects.Container
   private ball!: Graphics
@@ -127,6 +128,7 @@ export class GameScene extends Phaser.Scene {
   /** Starts over at once. The last shot's trail stays, to correct against. */
   retry() {
     this.round = new Round(this.level)
+    this.callOuts.forEach((text) => this.removeCallOut(text))
     this.aim(null)
     this.thrower.reset()
     this.objects.forEach((o) => o.setVisible(true))
@@ -186,12 +188,26 @@ export class GameScene extends Phaser.Scene {
       fontFamily: "ui-rounded, 'Trebuchet MS', system-ui, sans-serif",
       fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#ffffff', strokeThickness: size / 4,
     }).setOrigin(0.5).setResolution(RESOLUTION * 2)
-    // Keep it on screen beside the right edge.
+    // Keep it on screen beside the right edge, and clear of any others still showing.
     text.x = Math.min(x, WORLD.width - text.width / 2 - 8)
+    const isFree = () => !this.callOuts.some((other) =>
+      Phaser.Geom.Intersects.RectangleToRectangle(text.getBounds(), other.getBounds()))
+    const first = Math.max(text.y, size)
+    for (const row of [0, -1, 1, -2, 2]) {
+      text.y = first + row * size * 1.4
+      if (text.y >= size && isFree()) break
+    }
+    this.callOuts.push(text)
     this.tweens.add({
-      targets: text, y: y - (this.calm.matches ? 34 : 66), alpha: { from: 1, to: 0 },
-      ease: 'Quad.easeIn', duration: 1600, onComplete: () => text.destroy(),
+      targets: text, y: text.y - (this.calm.matches ? 0 : 32), alpha: { from: 1, to: 0 },
+      ease: 'Quad.easeIn', duration: 1600, onComplete: () => this.removeCallOut(text),
     })
+  }
+
+  private removeCallOut(text: Phaser.GameObjects.Text) {
+    this.tweens.killTweensOf(text)
+    this.callOuts = this.callOuts.filter((t) => t !== text)
+    text.destroy()
   }
 
   /** A dome stops the yarn ball dead, so it falls out of sight. */

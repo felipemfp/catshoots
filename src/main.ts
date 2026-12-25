@@ -36,10 +36,13 @@ function showStars(into: HTMLElement, earned: number) {
 }
 
 function messageFor(): string {
-  const { status, score, thrown, lost, stars, level } = scene.round
+  const { status, score, used, thrown, lost, stars, level } = scene.round
   if (status === 'won') {
     if (session.isLast) return `You knocked it all off! ${progress.totalStars} of ${LEVELS.length * 3} stars`
-    const cleared = `Cleared with ${plural(thrown, 'yarn ball')}${lost ? `, plus ${lost} lost to clocks` : ''}!`
+    // Stars count both, so the number shown has to as well.
+    const cleared = lost
+      ? `Cleared! ${used} yarn balls used: ${thrown} thrown, ${lost} lost to clocks.`
+      : `Cleared with ${plural(thrown, 'yarn ball')}!`
     return stars === 3 ? cleared : `${cleared} Use ${level.stars[stars === 2 ? 0 : 1]} for ${plural(stars + 1, 'star')}`
   }
   if (status === 'lost') {
@@ -134,6 +137,7 @@ scene.onReady = () => {
   const retry = () => start(session.current)
   function openPicker() {
     cancelAim()
+    progress.catchUp() // another tab may have unlocked more
     renderPicker()
     picker.showModal()
   }

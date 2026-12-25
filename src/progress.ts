@@ -21,7 +21,6 @@ export class Progress {
   stars(level: number): number { return this.best[level]! }
   tries(level: number): number { return this.tried[level]! }
   get totalStars(): number { return this.best.reduce((a, b) => a + b, 0) }
-  get finished(): boolean { return this.best.every((s) => s > 0) }
 
   /** The first level not cleared yet, or the last one. */
   get next(): number {
@@ -43,8 +42,8 @@ export class Progress {
     this.save()
   }
 
-  /** Takes in what is saved, so saving never undoes another open tab. */
-  private catchUp() {
+  /** Takes in what is saved, so this tab never undoes or hides another one's stars. */
+  catchUp() {
     const saved = this.read()
     this.clean(saved.stars, 3).forEach((n, i) => { this.best[i] = Math.max(this.best[i]!, n) })
     this.clean(saved.tries, Infinity).forEach((n, i) => { this.tried[i] = Math.max(this.tried[i]!, n) })
