@@ -65,6 +65,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   pointer-events: none;
 }
 #card:not(:has(#message:not(:empty))) { visibility: hidden; }
+#message { text-wrap: balance; }
 #card button { pointer-events: auto; }
 #actions { display: flex; justify-content: center; gap: 0.75rem; margin-block: 0.5rem 0.25rem; }
 #stars { font-size: 2rem; line-height: 1.1; }
