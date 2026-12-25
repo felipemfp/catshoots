@@ -179,15 +179,18 @@ export class GameScene extends Phaser.Scene {
 
   /** Says what just happened to the yarn count, where it happened. */
   private callOut({ x, y }: Point, words: string, color: string) {
+    // On a phone held upright the room is tiny, so the words grow to stay readable.
+    const pixelsPerUnit = this.scale.displaySize.width / WORLD.width
+    const size = Math.max(22, 15 / pixelsPerUnit)
     const text = this.add.text(x, y - 34, words, {
       fontFamily: "ui-rounded, 'Trebuchet MS', system-ui, sans-serif",
-      fontSize: '22px', fontStyle: 'bold', color, stroke: '#ffffff', strokeThickness: 6,
+      fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#ffffff', strokeThickness: size / 4,
     }).setOrigin(0.5).setResolution(RESOLUTION * 2)
     // Keep it on screen beside the right edge.
     text.x = Math.min(x, WORLD.width - text.width / 2 - 8)
     this.tweens.add({
       targets: text, y: y - (this.calm.matches ? 34 : 66), alpha: { from: 1, to: 0 },
-      ease: 'Quad.easeIn', duration: 1300, onComplete: () => text.destroy(),
+      ease: 'Quad.easeIn', duration: 1600, onComplete: () => text.destroy(),
     })
   }
 
@@ -313,11 +316,11 @@ const ART: Record<Kind, (g: Graphics, color: number) => void> = {
   },
   /** Shaken, and foaming at the top. */
   can(g, color) {
-    g.fillStyle(0xaab2bf).fillRoundedRect(-10, -20, 20, 40, 3)
-    g.fillStyle(0xe3e7ec).fillRect(-10, -19, 20, 3).fillRect(-10, 16, 20, 2)
-    g.fillStyle(color).fillRoundedRect(-13, -14, 26, 29, 4)
-    g.fillStyle(0xffffff, 0.25).fillRect(-10, -12, 3, 25)
-    g.fillStyle(0xffd23f).fillTriangle(5, -12, -7, 2, 2, 2).fillTriangle(-3, 13, 8, -2, -1, -2)
+    g.fillStyle(0xaab2bf).fillRoundedRect(-10, -20, 20, 37, 3)
+    g.fillStyle(0xe3e7ec).fillRect(-10, -19, 20, 3).fillRect(-10, 14, 20, 2)
+    g.fillStyle(color).fillRoundedRect(-13, -15, 26, 28, 4)
+    g.fillStyle(0xffffff, 0.25).fillRect(-10, -13, 3, 24)
+    g.fillStyle(0xffd23f).fillTriangle(5, -12, -7, 2, 2, 2).fillTriangle(-3, 11, 8, -2, -1, -2)
     g.fillStyle(0xffffff).fillCircle(-3, -22, 3.5).fillCircle(4, -23, 4).fillCircle(11, -17, 3).fillCircle(9, -26, 2)
   },
   /** The yarn ball inside is the one you get. */

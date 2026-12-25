@@ -9,8 +9,9 @@ export class Round {
   yarnBalls: number
   flight: Flight | null = null
   lastPath: Point[] = []
-  /** Yarn balls thrown, plus any lost to alarm clocks. */
-  used = 0
+  thrown = 0
+  /** Yarn balls taken by alarm clocks. */
+  lost = 0
   /** Broken objects that count toward the goal. */
   score = 0
   private unspentMs = 0
@@ -26,6 +27,10 @@ export class Round {
     return this.yarnBalls > 0 ? 'ready' : 'lost'
   }
 
+  get used(): number {
+    return this.thrown + this.lost
+  }
+
   /** 1 to 3 once the level is won, by yarn balls used. */
   get stars(): number {
     if (this.status !== 'won') return 0
@@ -36,7 +41,7 @@ export class Round {
   shoot(v: Velocity): boolean {
     if (this.status !== 'ready') return false
     this.yarnBalls--
-    this.used++
+    this.thrown++
     this.unspentMs = 0
     this.flight = launch(this.level, v)
     this.lastPath = [{ x: this.flight.x, y: this.flight.y }]
@@ -61,8 +66,9 @@ export class Round {
   }
   private count(kind: Kind) {
     if (kind === 'clock') {
-      this.used++
-      this.yarnBalls = Math.max(0, this.yarnBalls - 1)
+      if (this.yarnBalls === 0) return // nothing left to take
+      this.yarnBalls--
+      this.lost++
     } else if (kind !== 'dome') {
       this.score++
       if (kind === 'jar') this.yarnBalls++

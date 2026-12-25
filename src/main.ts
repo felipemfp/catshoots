@@ -38,10 +38,10 @@ function showStars(into: HTMLElement, earned: number) {
 }
 
 function messageFor(): string {
-  const { status, score, used, stars, level } = scene.round
+  const { status, score, thrown, lost, stars, level } = scene.round
   if (status === 'won') {
     if (current === LEVELS.length - 1) return `You knocked it all off! ${progress.totalStars} of ${LEVELS.length * 3} stars`
-    const cleared = `Cleared with ${plural(used, 'yarn ball')}!`
+    const cleared = `Cleared with ${plural(thrown, 'yarn ball')}${lost ? `, plus ${lost} lost to clocks` : ''}!`
     return stars === 3 ? cleared : `${cleared} Use ${level.stars[stars === 2 ? 0 : 1]} for ${plural(stars + 1, 'star')}`
   }
   if (status === 'lost') {

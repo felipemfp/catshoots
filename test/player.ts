@@ -15,7 +15,8 @@ export function copy(round: Round): Round {
   const c = new Round(round.level)
   round.broken.forEach((i) => c.broken.add(i))
   c.yarnBalls = round.yarnBalls
-  c.used = round.used
+  c.thrown = round.thrown
+  c.lost = round.lost
   c.score = round.score
   return c
 }

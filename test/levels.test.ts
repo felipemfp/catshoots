@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { LEVELS, START } from '../src/levels'
-import { BALL_RADIUS, CUSHION_RADIUS, KINDS, WORLD, type Cushion, type Point } from '../src/physics'
+import { aimFromDrag, BALL_RADIUS, CUSHION_RADIUS, KINDS, WORLD, type Cushion, type Point } from '../src/physics'
 import { Round } from '../src/round'
 import { fire, type Drag } from './player'
 
 // Ways this can fail:
 //  - a level can't be won, or three stars can't be earned
 //  - one lucky shot clears a level
+//  - the chain reaction level has no cans close enough to set each other off
 //  - objects overlap, hang off their shelf or sit where they can't be seen
 //  - a cushion touches an object, so it breaks on a bounce that looks clean
 
@@ -18,6 +19,19 @@ function toCushion(p: Point, c: Cushion) {
 }
 
 it('has ten levels', () => expect(LEVELS).toHaveLength(10))
+
+it('Chain Reaction lets one can set off a second, and that one a third', () => {
+  const level = LEVELS.find((l) => l.name === 'Chain Reaction')!
+  let longest = 0
+  for (let dx = -160; dx <= -40; dx += 8) for (let dy = 0; dy <= 120; dy += 8) {
+    const r = new Round(level)
+    r.shoot(aimFromDrag(dx, dy)!)
+    while (r.flight) for (const e of r.advance(1000)) {
+      if (e.type === 'break' && level.breakables[e.index]!.kind === 'can') longest = Math.max(longest, e.wave + 1)
+    }
+  }
+  expect(longest).toBeGreaterThanOrEqual(3)
+})
 
 describe.each(LEVELS)('$name', (level) => {
   it('earns three stars with its solution', () => {
