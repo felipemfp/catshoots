@@ -130,3 +130,10 @@ dialog h1 { font-size: 1.4rem; }
   #stars { font-size: 1.5rem; white-space: nowrap; }
   #actions { margin: 0; }
 }
+@media (max-width: 21rem) {
+  header { gap: 0.25rem; }
+  header p { font-size: 0.72rem; }
+  header strong { font-size: 0.95rem; }
+  header button { padding: 0 0.4rem; font-size: 0.8rem; }
+  #sound { width: 2.5rem; }
+}
