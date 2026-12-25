@@ -15,6 +15,9 @@ export const RESOLUTION = 2
 const FUR = 0xf08a3c
 const FUR_DARK = 0xc96a22
 const FUR_LIGHT = 0xffe2bd
+const YARN = 0xd62f4b
+const YARN_DARK = 0x8c1730
+const YARN_LIGHT = 0xff9fae
 const DOT_EVERY = 6
 const TRAIL_EVERY = 4
 const MUG_COLORS = [0xe4572e, 0x2e86ab, 0xf3a712, 0x4caf7d]
@@ -50,10 +53,7 @@ export class GameScene extends Phaser.Scene {
     this.armArt = this.add.graphics()
     this.dots = this.add.graphics()
     this.ball = this.add.graphics()
-    this.ball.fillStyle(0x7a5c3e).fillCircle(0, 0, BALL_RADIUS)
-    this.ball.lineStyle(2, 0x4d3823)
-    this.ball.beginPath().arc(0, 0, 5, 0.3, 3.6).strokePath()
-    this.ball.beginPath().arc(2, 1, 8, 3.4, 5.6).strokePath()
+    drawYarn(this.ball)
     this.onChange()
     this.onReady()
   }
@@ -132,7 +132,7 @@ export class GameScene extends Phaser.Scene {
 
   private drawTrail(path: readonly Point[]) {
     const points = path.filter((_, i) => i % TRAIL_EVERY === 0 || i === path.length - 1)
-    this.trail.clear().lineStyle(3, 0x7a5c3e, 0.4)
+    this.trail.clear().lineStyle(2.5, YARN, 0.5)
     this.trail.strokePoints(points as Phaser.Math.Vector2[])
   }
 
@@ -185,7 +185,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** The leaning cat, its arm, and the hairball while the paw still holds it. */
+  /** The leaning cat, its arm, and the yarn ball while the paw still holds it. */
   private drawArm() {
     const { shoulder, elbow, hand } = joints(this.thrower.pose)
     this.cat.setAngle(this.thrower.pose.lean)
@@ -228,6 +228,24 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(0xd9566b).fillTriangle(13, 3, 21, 3, 17, 8)
     g.lineStyle(2, 0x5a1f2b).beginPath().arc(17, 8, 7, 0.4, 2.7).strokePath()
   }
+}
+
+/** A ball of yarn: two layers of thread, wound across each other. */
+function drawYarn(g: Graphics) {
+  g.fillStyle(YARN_DARK).fillCircle(0, 0, BALL_RADIUS + 0.5)
+  g.fillStyle(YARN).fillCircle(0, 0, BALL_RADIUS - 1)
+  // Each thread is the part of a bigger circle that falls inside the ball.
+  const thread = (x: number, y: number, radius: number, color: number) => {
+    const points: Point[] = []
+    const away = Math.atan2(y, x) // start outside the ball, so each thread is one unbroken line
+    for (let a = away; a < away + Math.PI * 2; a += 0.04) {
+      const p = { x: x + Math.cos(a) * radius, y: y + Math.sin(a) * radius }
+      if (p.x * p.x + p.y * p.y < (BALL_RADIUS - 1.5) ** 2) points.push(p)
+    }
+    g.lineStyle(1.5, color).strokePoints(points as Phaser.Math.Vector2[])
+  }
+  for (const radius of [11, 14.5, 18]) thread(12, 12, radius, YARN_DARK)
+  for (const radius of [8, 11.5, 15]) thread(-13, 5, radius, YARN_LIGHT)
 }
 
 function colorOf(kind: Kind, index: number): number {

@@ -8,7 +8,7 @@ How might we bring back the skill shot of old Bloons for a group of friends, wit
 
 ## Recommended Direction
 
-A cat throws hairballs at breakable things on shelves. You drag back from anywhere on screen to set angle and power, then release. Hairballs arc, smash through breakables and bounce off cushions. Break enough objects before you run out of hairballs to clear the level.
+A cat throws yarn balls at breakable things on shelves. You drag back from anywhere on screen to set angle and power, then release. Yarn balls arc, smash through breakables and bounce off cushions. Break enough objects before you run out of yarn balls to clear the level.
 
 Objects shatter in place, and shelves are background art that never blocks a shot. The same shot always gives the same result, so a miss is the player's fault and worth retrying. While aiming, dots show about the first fifth of the arc. The previous shot stays as a faint trail, which survives a level retry.
 
@@ -20,16 +20,16 @@ Every target must fit on a shelf, and its look must tell you what it does.
 |---|---|---|
 | Mug | Basic target | Light |
 | Soda can | Explodes and breaks its neighbors | Light |
-| Treat jar | Gives +1 hairball | Light |
+| Treat jar | Gives +1 yarn ball | Light |
 | Vase | Basic target that costs more speed; can sit under a glass dome | Heavy |
-| Alarm clock | Avoid: wakes the human offscreen, costs 1 hairball | Heavy |
-| Cushion | Bounces the hairball, never breaks | Solid |
+| Alarm clock | Avoid: wakes the human offscreen, costs 1 yarn ball | Heavy |
+| Cushion | Bounces the yarn ball, never breaks | Solid |
 
-A **glass dome** is a shield over a vase. The first hit breaks the dome and stops the hairball; a second hit breaks the vase.
+A **glass dome** is a shield over a vase. The first hit breaks the dome and stops the yarn ball; a second hit breaks the vase.
 
 ### Weights
 
-| Weight | Look | Effect on the hairball |
+| Weight | Look | Effect on the yarn ball |
 |---|---|---|
 | Light | Thin, small | About 5% speed loss per break |
 | Heavy | Thick, chunky | About 30% speed loss per break |
@@ -41,7 +41,7 @@ The percentages are starting guesses to tune in the prototype. Sound reinforces 
 
 - [ ] **The shot is fun by itself.** Give the prototype to 3 friends. Do they retry without being asked?
 - [ ] **Touch aiming is precise enough.** Can the same friends hit a chosen mug on a phone within a few tries?
-- [ ] **Weights are readable.** After 5 minutes of play, ask which objects slow the hairball most. They should know without being told.
+- [ ] **Weights are readable.** After 5 minutes of play, ask which objects slow the yarn ball most. They should know without being told.
 - [ ] **Mixed objects are readable.** Show a screenshot of a full level for 5 seconds. Can they point out the soda can and the alarm clock?
 
 ## MVP Scope
@@ -55,7 +55,7 @@ The percentages are starting guesses to tune in the prototype. Sound reinforces 
 - **Level editor:** a good second release (levels stored in a link), but pointless until the shot is fun.
 - **Yarn that stays in the level as a bounce surface:** the most original mechanic considered, but the hardest to tune. A later experiment.
 - **Accounts and leaderboards:** friends can share screenshots.
-- **More ammo types:** one hairball keeps the focus on aim.
+- **More ammo types:** one yarn ball keeps the focus on aim.
 - **Humans or furniture as targets:** they break the scale.
 - **Slowdown numbers or a tutorial for weights:** if the weights need explaining, the art is wrong.
 

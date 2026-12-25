@@ -18,7 +18,7 @@ const FORE_LENGTH = 34
 const RADIANS = Math.PI / 180
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
-/** Arm hanging, forearm forward, holding the next hairball. */
+/** Arm hanging, forearm forward, holding the next yarn ball. */
 export const REST: Pose = { upper: 105, fore: 12, lean: 0 }
 /** Paw cocked beside the back of the head. */
 const COCKED_SOFT: Pose = { upper: 203, fore: -103, lean: -1 }

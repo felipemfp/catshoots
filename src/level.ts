@@ -16,7 +16,7 @@ const on = (shelf: number, items: [Kind, number][]): Breakable[] =>
 
 export const LEVEL: Level = {
   start: { x: 132, y: 398 },
-  hairballs: 6,
+  yarnBalls: 6,
   goal: 12,
   breakables: [
     ...on(0, [['mug', 325], ['mug', 373], ['vase', 425], ['mug', 485]]),
