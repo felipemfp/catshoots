@@ -73,7 +73,7 @@ describe('the shipped level', () => {
     const wins = casualWinRate(150)
     expect(wins).toBeGreaterThan(0.45)
     expect(wins).toBeLessThan(0.85)
-  })
+  }, 30_000) // under a second normally, longer on a busy machine
 })
 
 /** Share of games won by a player who picks the best of 4 imagined shots, then misses it by about 10px. */

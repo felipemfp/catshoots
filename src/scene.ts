@@ -1,15 +1,20 @@
 import Phaser from 'phaser'
+import { FACE, FEET, joints } from './arm'
 import { LEVEL, SHELVES } from './level'
 import {
   BALL_RADIUS, CUSHION_RADIUS, KINDS, previewPath, WORLD,
   type Breakable, type Kind, type Point, type Velocity,
 } from './physics'
 import { Round } from './round'
+import { Thrower } from './thrower'
 
 type Graphics = Phaser.GameObjects.Graphics
 
 /** The canvas has twice the world's pixels, so it stays sharp on dense screens. */
 export const RESOLUTION = 2
+const FUR = 0xf08a3c
+const FUR_DARK = 0xc96a22
+const FUR_LIGHT = 0xffe2bd
 const DOT_EVERY = 6
 const TRAIL_EVERY = 4
 const MUG_COLORS = [0xe4572e, 0x2e86ab, 0xf3a712, 0x4caf7d]
@@ -24,6 +29,9 @@ export class GameScene extends Phaser.Scene {
   private aiming: Velocity | null = null
   private objects: Graphics[] = []
   private ball!: Graphics
+  private armArt!: Graphics
+  private cat!: Phaser.GameObjects.Container
+  private readonly thrower = new Thrower()
   private dots!: Graphics
   private trail!: Graphics
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -39,8 +47,9 @@ export class GameScene extends Phaser.Scene {
     this.objects = LEVEL.breakables.map((b, i) => this.drawBreakable(b, i))
     this.drawCushions()
     this.drawCat()
+    this.armArt = this.add.graphics()
     this.dots = this.add.graphics()
-    this.ball = this.add.graphics().setVisible(false)
+    this.ball = this.add.graphics()
     this.ball.fillStyle(0x7a5c3e).fillCircle(0, 0, BALL_RADIUS)
     this.ball.lineStyle(2, 0x4d3823)
     this.ball.beginPath().arc(0, 0, 5, 0.3, 3.6).strokePath()
@@ -50,13 +59,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number) {
-    if (!this.round.flight) return
-    // After a stall, carry on from where the hairball was instead of jumping ahead.
-    const events = this.round.advance(Math.min(delta, 100))
+    // After a stall, carry on from where things were instead of jumping ahead.
+    const flying = this.round.flight !== null
+    const flightMs = this.thrower.update(Math.min(delta, 100), this.aiming, flying)
+    this.drawArm()
+    if (flying && !this.thrower.holding) this.fly(flightMs)
+  }
+
+  private fly(ms: number) {
+    const events = this.round.advance(ms)
     for (const e of events) if (e.type === 'break') this.shatter(e.index)
 
     const { flight, lastPath } = this.round
-    this.ball.setVisible(flight !== null)
     if (flight) this.ball.setPosition(flight.x, flight.y).setRotation(flight.steps / 30)
     this.drawTrail(lastPath)
     if (events.length || !flight) this.onChange()
@@ -77,14 +91,16 @@ export class GameScene extends Phaser.Scene {
 
   shoot(v: Velocity) {
     this.aim(null)
-    if (this.round.shoot(v)) this.onChange()
+    if (!this.round.shoot(v)) return
+    this.thrower.release(v)
+    this.onChange()
   }
 
   /** Starts over at once. The last shot's trail stays, to correct against. */
   retry() {
     this.round = new Round(LEVEL)
     this.aim(null)
-    this.ball.setVisible(false)
+    this.thrower.reset()
     this.objects.forEach((o) => o.setVisible(true))
     this.onChange()
   }
@@ -169,24 +185,48 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** The leaning cat, its arm, and the hairball while the paw still holds it. */
+  private drawArm() {
+    const { shoulder, elbow, hand } = joints(this.thrower.pose)
+    this.cat.setAngle(this.thrower.pose.lean)
+
+    const g = this.armArt.clear()
+    const limb = (grow: number, color: number) => {
+      g.fillStyle(color)
+      g.lineStyle(17 + grow, color).lineBetween(shoulder.x, shoulder.y, elbow.x, elbow.y)
+      g.fillCircle(elbow.x, elbow.y, (17 + grow) / 2)
+      g.lineStyle(14 + grow, color).lineBetween(elbow.x, elbow.y, hand.x, hand.y)
+      g.fillCircle(shoulder.x, shoulder.y, (19 + grow) / 2)
+    }
+    limb(4, FUR_DARK)
+    limb(0, FUR)
+    g.fillStyle(FUR_DARK).fillCircle(hand.x, hand.y, 12)
+    g.fillStyle(FUR_LIGHT).fillCircle(hand.x, hand.y, 10)
+
+    const { status, flight } = this.round
+    if (status === 'ready' || this.thrower.holding) this.ball.setPosition(hand.x, hand.y).setRotation(0)
+    this.ball.setVisible(status === 'ready' || flight !== null)
+  }
+
   private drawCat() {
-    const { x, y } = LEVEL.start
-    const fur = 0xf08a3c
-    const dark = 0xc96a22
-    const g = this.add.graphics({ x: x - 30, y: y - 6 })
-    g.lineStyle(11, fur).beginPath().arc(-42, 62, 26, 1.2, 4.4).strokePath()
-    g.fillStyle(fur).fillEllipse(-14, 72, 66, 92)
-    g.fillStyle(0xffe2bd).fillEllipse(0, 82, 32, 58)
-    g.fillStyle(fur).fillEllipse(-22, 114, 34, 16).fillEllipse(10, 114, 28, 14)
+    const g = this.make.graphics({ x: FACE.x - FEET.x, y: FACE.y - FEET.y }, false)
+    this.cat = this.add.container(FEET.x, FEET.y, g)
+    // The left arm, on the far side.
+    g.lineStyle(14, FUR_DARK).lineBetween(16, 46, 32, 72)
+    g.fillStyle(FUR_DARK).fillCircle(32, 72, 8)
+    g.lineStyle(11, FUR).beginPath().arc(-38, 74, 24, 1.2, 4.4).strokePath()
+    g.fillStyle(FUR).fillEllipse(-6, 72, 66, 92)
+    g.fillStyle(FUR_LIGHT).fillEllipse(8, 84, 32, 58)
+    g.fillStyle(FUR).fillEllipse(-14, 114, 34, 16).fillEllipse(18, 114, 28, 14)
     g.fillTriangle(-28, -12, -22, -46, -2, -24).fillTriangle(8, -26, 24, -46, 28, -12)
     g.fillStyle(0xffb7a8).fillTriangle(-22, -18, -19, -36, -8, -24).fillTriangle(12, -25, 21, -36, 23, -18)
-    g.fillStyle(fur).fillEllipse(0, 0, 62, 54)
-    g.fillStyle(dark).fillTriangle(-6, -26, 2, -26, -2, -12).fillTriangle(6, -26, 14, -25, 9, -13)
+    g.fillStyle(FUR).fillEllipse(0, 0, FACE.rx * 2, FACE.ry * 2)
+    g.fillStyle(FUR_DARK).fillTriangle(-6, -26, 2, -26, -2, -12).fillTriangle(6, -26, 14, -25, 9, -13)
     g.fillStyle(0xffffff).fillEllipse(-6, -5, 14, 15).fillEllipse(15, -5, 14, 15)
     g.fillStyle(0x222222).fillEllipse(-3, -5, 6, 12).fillEllipse(18, -5, 6, 12)
-    g.fillStyle(0xffe2bd).fillEllipse(17, 11, 30, 18)
-    g.fillStyle(0xd9566b).fillTriangle(15, 3, 23, 3, 19, 8)
-    g.fillStyle(0x5a1f2b).fillEllipse(23, 14, 11, 8)
+    g.fillStyle(FUR_LIGHT).fillEllipse(15, 11, 28, 18)
+    g.fillStyle(0xd9566b).fillTriangle(13, 3, 21, 3, 17, 8)
+    g.lineStyle(2, 0x5a1f2b).beginPath().arc(17, 8, 7, 0.4, 2.7).strokePath()
   }
 }
 

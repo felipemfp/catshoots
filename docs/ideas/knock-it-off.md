@@ -8,7 +8,7 @@ How might we bring back the skill shot of old Bloons for a group of friends, wit
 
 ## Recommended Direction
 
-A cat spits hairballs at breakable things on shelves. You drag back from anywhere on screen to set angle and power, then release. Hairballs arc, smash through breakables and bounce off cushions. Break enough objects before you run out of hairballs to clear the level.
+A cat throws hairballs at breakable things on shelves. You drag back from anywhere on screen to set angle and power, then release. Hairballs arc, smash through breakables and bounce off cushions. Break enough objects before you run out of hairballs to clear the level.
 
 Objects shatter in place, and shelves are background art that never blocks a shot. The same shot always gives the same result, so a miss is the player's fault and worth retrying. While aiming, dots show about the first fifth of the arc. The previous shot stays as a faint trail, which survives a level retry.
 
