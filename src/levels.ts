@@ -58,7 +58,7 @@ export const LEVELS: readonly GameLevel[] = ([
     solution: [[-92, 100], [-160, 12]],
   },
   {
-    name: 'Soft Landing', yarnBalls: 6, goal: 11, stars: [3, 4],
+    name: 'Soft Landing', yarnBalls: 7, goal: 12, stars: [3, 4],
     shelves: [
       [300, 470, 230, [['mug', 325], ['mug', 373], ['vase', 425], ['mug', 485]]],
       [400, 320, 280, [['mug', 425], ['mug', 473], ['vase', 527], ['mug', 590], ['mug', 650]]],

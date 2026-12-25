@@ -57,6 +57,15 @@ describe('round', () => {
     expect(play(1000 / 144)).toEqual(play(1000 / 60))
     expect(play(1000 / 20)).toEqual(play(1000 / 60))
   })
+  it('flies at the same speed at any frame rate', () => {
+    const steps = (ms: number) => {
+      const r = new Round(small())
+      r.shoot({ vx: 300, vy: -900 })
+      for (let t = 0; t < 1000 - 1e-6; t += ms) r.advance(ms)
+      return r.flight!.steps
+    }
+    for (const fps of [30, 60, 144]) expect(Math.abs(steps(1000 / fps) - 240), `${fps} fps`).toBeLessThanOrEqual(1)
+  })
 })
 
 describe('yarn jars', () => {

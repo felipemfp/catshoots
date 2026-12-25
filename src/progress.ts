@@ -12,9 +12,9 @@ export class Progress {
   constructor(count: number, store: Store) {
     this.count = count
     this.store = store
-    const saved = this.read()
-    this.best = this.clean(saved.stars, 3)
-    this.tried = this.clean(saved.tries, Infinity)
+    this.best = Array<number>(count).fill(0)
+    this.tried = Array<number>(count).fill(0)
+    this.catchUp()
   }
 
   /** 0 means not cleared yet. */
@@ -32,13 +32,22 @@ export class Progress {
   isOpen(level: number): boolean { return level <= this.next }
 
   clear(level: number, stars: number) {
+    this.catchUp()
     this.best[level] = Math.max(this.best[level]!, stars)
     this.save()
   }
 
   countTry(level: number) {
+    this.catchUp()
     this.tried[level]!++
     this.save()
+  }
+
+  /** Takes in what is saved, so saving never undoes another open tab. */
+  private catchUp() {
+    const saved = this.read()
+    this.clean(saved.stars, 3).forEach((n, i) => { this.best[i] = Math.max(this.best[i]!, n) })
+    this.clean(saved.tries, Infinity).forEach((n, i) => { this.tried[i] = Math.max(this.tried[i]!, n) })
   }
 
   private clean(values: unknown, max: number): number[] {

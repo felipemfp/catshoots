@@ -5,6 +5,8 @@ import { Progress } from '../src/progress'
 //  - clearing a level doesn't open the next, or opens too many
 //  - a worse replay wipes out better stars
 //  - progress is lost on reload
+//  - a second open tab wipes stars earned in the first
+//  - a new version can't read the old version's save
 //  - broken, old or blocked storage stops the game from starting
 
 function memory(initial: Record<string, string> = {}) {
@@ -45,6 +47,27 @@ describe('progress', () => {
     p.clear(0, 2); p.countTry(1); p.countTry(1)
     const again = new Progress(10, storage)
     expect([again.stars(0), again.isOpen(1), again.tries(1)]).toEqual([2, true, 2])
+  })
+  it('saves a clear right away', () => {
+    const storage = memory()
+    new Progress(10, storage).clear(0, 2)
+    expect(new Progress(10, storage).stars(0)).toBe(2)
+  })
+  it('keeps what another open tab saved', () => {
+    const storage = memory()
+    const a = new Progress(10, storage)
+    const b = new Progress(10, storage)
+    a.clear(0, 3); a.countTry(0)
+    b.countTry(0)
+    b.clear(0, 1)
+    const after = new Progress(10, storage)
+    expect([after.stars(0), after.tries(0)]).toEqual([3, 2])
+    expect(b.isOpen(1)).toBe(true)
+  })
+  it('reads saves from version 1.0', () => {
+    // Written out in full on purpose: changing the key or shape would wipe everyone's progress.
+    const p = new Progress(10, memory({ 'knock-it-off:progress': '{"stars":[3,1,0,0,0,0,0,0,0,0],"tries":[1,4,2,0,0,0,0,0,0,0]}' }))
+    expect([p.stars(0), p.stars(1), p.next, p.tries(1)]).toEqual([3, 1, 2, 4])
   })
   it('stays on the last level once everything is cleared', () => {
     const p = new Progress(2, memory())

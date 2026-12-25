@@ -36,6 +36,7 @@ npm run deploy
 - `src/physics.ts`: the yarn ball simulation and our weight rules, with no Phaser. Tune speeds and slowdown here.
 - `src/round.ts`: yarn balls left, what is broken, win or lose, and stars.
 - `src/levels.ts`: the ten levels, each with a three-star solution that a test plays.
+- `src/session.ts`: which level is being played, and recording wins once.
 - `src/progress.ts`: stars, tries and unlocked levels, saved in the browser.
 - `src/sound.ts`: every sound, made in code.
 - `src/arm.ts` and `src/thrower.ts`: how the cat throws. Tune the flight pace and swing time in `thrower.ts`.
@@ -44,7 +45,9 @@ npm run deploy
 
 ## Change a level
 
-Move things around in `src/levels.ts`, then run `npm test`. It fails if objects overlap, one throw can clear the level, the saved solution no longer earns three stars, or the level is much easier or harder than its place in the order. That last check has a simulated casual player try each level 150 times (`test/difficulty/`).
+Move things around in `src/levels.ts`, then run `npm test`. It fails if objects overlap, the saved solution no longer earns three stars, or the level is much easier or harder than its place in the order. That last check has a simulated casual player try each level 150 times (`test/difficulty/`).
+
+Then run `npm run sweep`. It tries every possible throw to make sure none clears a level alone, which takes a few minutes. `npm test` only tries about 1 in 100.
 
 ## Why Phaser's physics is off
 
