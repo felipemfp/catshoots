@@ -19,7 +19,18 @@ export const MIN_DRAG = 12
 export const KINDS = {
   mug: { radius: 18, loss: 0.05 },
   vase: { radius: 25, loss: 0.3 },
+  /** Explodes and breaks its neighbors. */
+  can: { radius: 17, loss: 0.05 },
+  /** Gives a yarn ball back. */
+  jar: { radius: 19, loss: 0.05 },
+  /** Best left alone: costs a yarn ball. */
+  clock: { radius: 20, loss: 0.3 },
+  /** Covers a vase. The first hit breaks only the dome, and stops the yarn ball. */
+  dome: { radius: 38, loss: 1 },
 } as const
+
+/** How far a can's blast reaches. It breaks everything it touches. */
+export const BLAST = 70
 
 const BOUNCE_KEEP = 0.9
 const PREVIEW_SHARE = 0.2
@@ -37,11 +48,14 @@ export interface Level {
   start: Point
   yarnBalls: number
   goal: number
+  /** Most yarn balls used that still earn three stars, and two. */
+  stars: readonly [three: number, two: number]
   breakables: readonly Breakable[]
   cushions: readonly Cushion[]
 }
 export interface Flight extends Point, Velocity { steps: number; done: boolean }
-export type FlightEvent = { type: 'break'; index: number } | { type: 'bounce'; index: number }
+/** `wave` is 0 for what the yarn ball hits, then counts up as cans set each other off. */
+export type FlightEvent = { type: 'break'; index: number; wave: number } | { type: 'bounce'; index: number }
 
 /** Slingshot aim: the shot goes opposite to the drag. Null means too short to count. */
 export function aimFromDrag(dx: number, dy: number): Velocity | null {
@@ -65,18 +79,17 @@ export function step(f: Flight, level: Level, broken: Set<number>): FlightEvent[
   f.y += f.vy * STEP
   f.steps++
 
-  level.breakables.forEach((b, index) => {
-    if (broken.has(index)) return
+  for (let index = 0; index < level.breakables.length && !f.done; index++) {
+    const b = level.breakables[index]!
+    if (broken.has(index)) continue
     const { radius, loss } = KINDS[b.kind]
-    const dx = f.x - b.x
-    const dy = f.y - b.y
-    const reach = radius + BALL_RADIUS
-    if (dx * dx + dy * dy >= reach * reach) return
-    broken.add(index)
+    if (!within(f, b, radius + BALL_RADIUS) || isCovered(b, level, broken)) continue
     f.vx *= 1 - loss
     f.vy *= 1 - loss
-    events.push({ type: 'break', index })
-  })
+    if (b.kind === 'dome') f.done = true
+    events.push(...smash(index, level, broken))
+  }
+  if (f.done) return events
 
   level.cushions.forEach((c, index) => {
     if (bounce(f, c)) events.push({ type: 'bounce', index })
@@ -85,6 +98,35 @@ export function step(f: Flight, level: Level, broken: Set<number>): FlightEvent[
   const outside = f.x < -MARGIN || f.x > WORLD.width + MARGIN || f.y > WORLD.height + MARGIN
   if (outside || f.steps >= MAX_STEPS) f.done = true
   return events
+}
+
+/** Breaks one object and, if it is a can, everything its blast sets off. */
+function smash(first: number, level: Level, broken: Set<number>): FlightEvent[] {
+  const events: { type: 'break'; index: number; wave: number }[] = [{ type: 'break', index: first, wave: 0 }]
+  broken.add(first)
+  for (const { index, wave } of events) { // grows while it runs, as cans set off cans
+    const can = level.breakables[index]!
+    if (can.kind !== 'can') continue
+    // Decided before anything breaks, so one blast can't break a dome and the vase inside it.
+    const caught = level.breakables.flatMap((b, i) =>
+      !broken.has(i) && within(can, b, BLAST + KINDS[b.kind].radius) && !isCovered(b, level, broken) ? [i] : [])
+    for (const i of caught) {
+      broken.add(i)
+      events.push({ type: 'break', index: i, wave: wave + 1 })
+    }
+  }
+  return events
+}
+
+function isCovered(b: Breakable, level: Level, broken: ReadonlySet<number>): boolean {
+  return b.kind !== 'dome' && level.breakables.some((d, i) =>
+    d.kind === 'dome' && !broken.has(i) && within(d, b, KINDS.dome.radius))
+}
+
+function within(a: Point, b: Point, reach: number): boolean {
+  const dx = a.x - b.x
+  const dy = a.y - b.y
+  return dx * dx + dy * dy < reach * reach
 }
 
 function bounce(f: Flight, c: Cushion): boolean {

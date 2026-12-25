@@ -20,7 +20,7 @@ export function listenForAim({ onAim, onRelease, onCancel }: AimHandlers): () =>
 
   window.addEventListener('pointerdown', (e) => {
     if (drag || !e.isPrimary || e.button !== 0) return
-    if (e.target instanceof Element && e.target.closest('button')) return
+    if (e.target instanceof Element && e.target.closest('button, dialog')) return
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
     // Keeps the drag alive when the mouse leaves the window.
     document.documentElement.setPointerCapture(e.pointerId)

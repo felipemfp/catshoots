@@ -1,4 +1,4 @@
-import { launch, step, STEP, type Flight, type FlightEvent, type Level, type Point, type Velocity } from './physics'
+import { launch, step, STEP, type Flight, type FlightEvent, type Kind, type Level, type Point, type Velocity } from './physics'
 
 export type Status = 'ready' | 'flying' | 'won' | 'lost'
 
@@ -9,6 +9,10 @@ export class Round {
   yarnBalls: number
   flight: Flight | null = null
   lastPath: Point[] = []
+  /** Yarn balls thrown, plus any lost to alarm clocks. */
+  used = 0
+  /** Broken objects that count toward the goal. */
+  score = 0
   private unspentMs = 0
 
   constructor(level: Level) {
@@ -18,13 +22,21 @@ export class Round {
 
   get status(): Status {
     if (this.flight) return 'flying'
-    if (this.broken.size >= this.level.goal) return 'won'
+    if (this.score >= this.level.goal) return 'won'
     return this.yarnBalls > 0 ? 'ready' : 'lost'
+  }
+
+  /** 1 to 3 once the level is won, by yarn balls used. */
+  get stars(): number {
+    if (this.status !== 'won') return 0
+    const [three, two] = this.level.stars
+    return this.used <= three ? 3 : this.used <= two ? 2 : 1
   }
 
   shoot(v: Velocity): boolean {
     if (this.status !== 'ready') return false
     this.yarnBalls--
+    this.used++
     this.unspentMs = 0
     this.flight = launch(this.level, v)
     this.lastPath = [{ x: this.flight.x, y: this.flight.y }]
@@ -38,10 +50,22 @@ export class Round {
     this.unspentMs += ms
     while (this.flight && this.unspentMs >= STEP * 1000) {
       this.unspentMs -= STEP * 1000
-      events.push(...step(this.flight, this.level, this.broken))
+      for (const event of step(this.flight, this.level, this.broken)) {
+        if (event.type === 'break') this.count(this.level.breakables[event.index]!.kind)
+        events.push(event)
+      }
       this.lastPath.push({ x: this.flight.x, y: this.flight.y })
       if (this.flight.done) this.flight = null
     }
     return events
+  }
+  private count(kind: Kind) {
+    if (kind === 'clock') {
+      this.used++
+      this.yarnBalls = Math.max(0, this.yarnBalls - 1)
+    } else if (kind !== 'dome') {
+      this.score++
+      if (kind === 'jar') this.yarnBalls++
+    }
   }
 }

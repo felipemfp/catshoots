@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  aimFromDrag, launch, MAX_DRAG, MAX_SPEED, MIN_DRAG, previewPath, step, STEP, WORLD,
-  type Flight, type Level,
+  aimFromDrag, BLAST, KINDS, launch, MAX_DRAG, MAX_SPEED, MIN_DRAG, previewPath, step, STEP, WORLD,
+  type Breakable, type Flight, type Level,
 } from '../src/physics'
 
 // Ways this can fail:
@@ -13,9 +13,12 @@ import {
 //  - a flight never ends
 //  - the aim dots disagree with the real shot, or show too much of it
 //  - a tap counts as a shot, or a long drag exceeds full power
+//  - an explosion misses a neighbor, reaches too far, or stops short in a chain
+//  - an explosion slows the yarn ball, or breaks something twice
+//  - a dome lets the first hit through to the vase, by yarn ball or by blast
 
 const level = (over: Partial<Level> = {}): Level => ({
-  start: { x: 100, y: 300 }, yarnBalls: 3, goal: 1, breakables: [], cushions: [], ...over,
+  start: { x: 100, y: 300 }, yarnBalls: 3, goal: 1, stars: [1, 2], breakables: [], cushions: [], ...over,
 })
 const speed = (f: Flight) => Math.sqrt(f.vx * f.vx + f.vy * f.vy)
 
@@ -54,7 +57,7 @@ describe('aiming', () => {
 
 describe('breaking objects', () => {
   // A yarn ball placed just short of one object, so gravity barely matters.
-  const loss = (kind: 'mug' | 'vase') => {
+  const loss = (kind: Breakable['kind']) => {
     const l = level({ breakables: [{ kind, x: 160, y: 300 }] })
     const f = launch(l, { vx: 800, vy: 0 })
     const broken = new Set<number>()
@@ -70,6 +73,11 @@ describe('breaking objects', () => {
   }
   it('a mug costs 5% of speed', () => expect(loss('mug')).toBeCloseTo(0.95, 5))
   it('a vase costs 30% of speed', () => expect(loss('vase')).toBeCloseTo(0.7, 5))
+  it('cans and jars are light, clocks are heavy', () => {
+    expect(loss('can')).toBeCloseTo(0.95, 5)
+    expect(loss('jar')).toBeCloseTo(0.95, 5)
+    expect(loss('clock')).toBeCloseTo(0.7, 5)
+  })
 
   it('breaks each object once', () => {
     const l = level({ breakables: [{ kind: 'mug', x: 200, y: 300 }] })
@@ -87,6 +95,73 @@ describe('breaking objects', () => {
       const l = level({ breakables: [{ kind: 'mug', x, y: 300 }] })
       expect(fly(l, MAX_SPEED, 0).hits).toEqual([0])
     }
+  })
+})
+
+describe('soda cans', () => {
+  const can: Breakable = { kind: 'can', x: 200, y: 300 }
+  /** Everything one shot at the can breaks, as [index, wave]. */
+  const blast = (others: Breakable[], broken = new Set<number>()) => {
+    const l = level({ breakables: [can, ...others] })
+    const f = launch(l, { vx: 800, vy: 0 })
+    for (;;) {
+      const events = step(f, l, broken)
+      if (events.length) return { events: events.map((e) => [e.index, e.type === 'break' ? e.wave : -1]), f, broken }
+      if (f.done) throw new Error('missed')
+    }
+  }
+  const edge = BLAST + KINDS.mug.radius
+
+  it('break neighbors the blast touches, and nothing past it', () => {
+    const { events, broken } = blast([
+      { kind: 'mug', x: 200, y: 300 - edge + 1 },
+      { kind: 'mug', x: 200, y: 300 - edge - 1 },
+    ])
+    expect(events).toEqual([[0, 0], [1, 1]])
+    expect([...broken]).toEqual([0, 1])
+  })
+  it('set each other off, one wave at a time', () => {
+    const { events } = blast([
+      { kind: 'can', x: 200, y: 230 }, { kind: 'can', x: 200, y: 160 }, { kind: 'mug', x: 200, y: 90 },
+    ])
+    expect(events).toEqual([[0, 0], [1, 1], [2, 2], [3, 3]])
+  })
+  it('break each neighbor once, even between two cans', () => {
+    const { events } = blast([{ kind: 'can', x: 250, y: 300 }, { kind: 'mug', x: 225, y: 340 }])
+    expect(events.map(([i]) => i).sort()).toEqual([0, 1, 2])
+  })
+  it('do not slow the yarn ball for what the blast breaks', () => {
+    const vase: Breakable = { kind: 'vase', x: 200, y: 370 }
+    expect(blast([vase]).f).toEqual(blast([]).f)
+  })
+  it('do nothing for objects that are already broken', () => {
+    expect(blast([{ kind: 'mug', x: 200, y: 340 }], new Set([1])).events).toEqual([[0, 0]])
+  })
+  it('only break the dome, not the vase inside it', () => {
+    const { events } = blast([{ kind: 'vase', x: 270, y: 309 }, { kind: 'dome', x: 270, y: 300 }])
+    expect(events).toEqual([[0, 0], [2, 1]])
+  })
+})
+
+describe('glass domes', () => {
+  const covered = level({
+    start: { x: 100, y: 300 },
+    breakables: [{ kind: 'vase', x: 300, y: 309 }, { kind: 'dome', x: 300, y: 300 }],
+  })
+  it('stop the first yarn ball and save the vase, from every side', () => {
+    for (let a = 0; a < 360; a += 5) {
+      const [x, y] = [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180)]
+      const l = { ...covered, start: { x: 300 + x * 90, y: 300 + y * 90 } }
+      const { f, hits } = fly(l, -x * MAX_SPEED, -y * MAX_SPEED)
+      expect(hits, `from ${a} degrees`).toEqual([1])
+      expect(f.done).toBe(true)
+    }
+  })
+  it('let the second yarn ball break the vase', () => {
+    const f = launch(covered, { vx: 900, vy: -80 })
+    const broken = new Set([1])
+    while (!f.done) step(f, covered, broken)
+    expect(broken.has(0)).toBe(true)
   })
 })
 

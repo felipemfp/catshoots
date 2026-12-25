@@ -20,7 +20,7 @@ Every target must fit on a shelf, and its look must tell you what it does.
 |---|---|---|
 | Mug | Basic target | Light |
 | Soda can | Explodes and breaks its neighbors | Light |
-| Treat jar | Gives +1 yarn ball | Light |
+| Yarn jar | Gives +1 yarn ball; you can see it inside | Light |
 | Vase | Basic target that costs more speed; can sit under a glass dome | Heavy |
 | Alarm clock | Avoid: wakes the human offscreen, costs 1 yarn ball | Heavy |
 | Cushion | Bounces the yarn ball, never breaks | Solid |
@@ -47,7 +47,7 @@ The percentages are starting guesses to tune in the prototype. Sound reinforces 
 ## MVP Scope
 
 1. **Prototype:** one level with mugs, plain vases and cushions. If the shot isn't fun, fix that before adding anything.
-2. **First release:** all the targets above plus the glass dome, 10 handmade levels, instant retry, sound, and a public link that works with mouse and touch.
+2. **First release:** all the targets above plus the glass dome, 10 handmade levels, levels that unlock in order, one to three stars for using fewer yarn balls, instant retry, sound, and a public link that works with mouse and touch.
 
 ## Not Doing (and Why)
 

@@ -1,11 +1,12 @@
 import Phaser from 'phaser'
 import { FACE, FEET, joints } from './arm'
-import { LEVEL, SHELVES } from './level'
+import { LEVELS, type GameLevel } from './levels'
 import {
-  BALL_RADIUS, CUSHION_RADIUS, KINDS, previewPath, WORLD,
+  BALL_RADIUS, BLAST, CUSHION_RADIUS, KINDS, previewPath, WORLD,
   type Breakable, type Kind, type Point, type Velocity,
 } from './physics'
 import { Round } from './round'
+import type { Sound } from './sound'
 import { Thrower } from './thrower'
 
 type Graphics = Phaser.GameObjects.Graphics
@@ -21,16 +22,25 @@ const YARN_LIGHT = 0xff9fae
 const DOT_EVERY = 6
 const TRAIL_EVERY = 4
 const MUG_COLORS = [0xe4572e, 0x2e86ab, 0xf3a712, 0x4caf7d]
-const VASE_COLOR = 0x6d4fc2
+const SHARDS: Record<Exclude<Kind, 'mug'>, number> = {
+  vase: 0x6d4fc2, can: 0x1d3f94, jar: 0xa9dbe8, clock: 0xd63a3a, dome: 0xd6f1f7,
+}
+const HEAVY: readonly Kind[] = ['vase', 'clock', 'dome']
+/** The pause between a can going off and what it sets off. */
+const WAVE_MS = 90
 
 /** Draws a round and feeds it time. The rules live in Round and physics. */
 export class GameScene extends Phaser.Scene {
-  round = new Round(LEVEL)
+  round = new Round(LEVELS[0]!)
+  onSound: (sound: Sound) => void = () => {}
   onChange: () => void = () => {}
   onReady: () => void = () => {}
 
   private aiming: Velocity | null = null
+  private level: GameLevel = LEVELS[0]!
   private objects: Graphics[] = []
+  private shelfArt!: Graphics
+  private objectArt!: Phaser.GameObjects.Container
   private ball!: Graphics
   private armArt!: Graphics
   private cat!: Phaser.GameObjects.Container
@@ -46,16 +56,26 @@ export class GameScene extends Phaser.Scene {
   create() {
     this.cameras.main.setZoom(RESOLUTION).centerOn(WORLD.width / 2, WORLD.height / 2)
     this.drawRoom()
+    this.shelfArt = this.add.graphics()
     this.trail = this.add.graphics()
-    this.objects = LEVEL.breakables.map((b, i) => this.drawBreakable(b, i))
-    this.drawCushions()
+    this.objectArt = this.add.container()
     this.drawCat()
     this.armArt = this.add.graphics()
     this.dots = this.add.graphics()
     this.ball = this.add.graphics()
     drawYarn(this.ball)
-    this.onChange()
     this.onReady()
+  }
+
+  /** Clears the room and sets up a level. */
+  setUp(level: GameLevel) {
+    this.level = level
+    this.trail.clear()
+    this.objectArt.removeAll(true)
+    this.drawShelves()
+    this.drawCushions()
+    this.objects = level.breakables.map((b, i) => this.drawBreakable(b, i))
+    this.retry()
   }
 
   override update(_time: number, delta: number) {
@@ -67,8 +87,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   private fly(ms: number) {
-    const events = this.round.advance(ms)
-    for (const e of events) if (e.type === 'break') this.shatter(e.index)
+    const { round } = this
+    const events = round.advance(ms)
+    for (const e of events) {
+      if (e.type === 'bounce') this.onSound('bounce')
+      else if (e.wave === 0) this.shatter(e.index)
+      // A retry during the pause starts a new round, which must stay whole.
+      else this.time.delayedCall(e.wave * WAVE_MS, () => { if (this.round === round) this.shatter(e.index) })
+      if (e.type === 'break' && this.level.breakables[e.index]!.kind === 'dome' && e.wave === 0) this.dropBall()
+    }
 
     const { flight, lastPath } = this.round
     if (flight) this.ball.setPosition(flight.x, flight.y).setRotation(flight.steps / 30)
@@ -81,7 +108,7 @@ export class GameScene extends Phaser.Scene {
     this.aiming = v
     this.dots.clear()
     if (!v || this.round.status !== 'ready') return
-    previewPath(LEVEL, v, this.round.broken).forEach((p, i) => {
+    previewPath(this.level, v, this.round.broken).forEach((p, i) => {
       if (i % DOT_EVERY === 0 && i > 0) {
         this.dots.fillStyle(0x2b2036).fillCircle(p.x, p.y, 4)
         this.dots.fillStyle(0xffffff).fillCircle(p.x, p.y, 2.5)
@@ -93,12 +120,13 @@ export class GameScene extends Phaser.Scene {
     this.aim(null)
     if (!this.round.shoot(v)) return
     this.thrower.release(v)
+    this.onSound('throw')
     this.onChange()
   }
 
   /** Starts over at once. The last shot's trail stays, to correct against. */
   retry() {
-    this.round = new Round(LEVEL)
+    this.round = new Round(this.level)
     this.aim(null)
     this.thrower.reset()
     this.objects.forEach((o) => o.setVisible(true))
@@ -106,10 +134,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   private shatter(index: number) {
-    const b = LEVEL.breakables[index]!
+    const b = this.level.breakables[index]!
     this.objects[index]!.setVisible(false)
+    this.onSound(b.kind)
+    if (b.kind === 'can') this.explode(b)
+    if (b.kind === 'jar') this.callOut(b, '+1 yarn', '#1f7a4d')
+    if (b.kind === 'clock') this.callOut(b, 'RING! \u22121 yarn', '#b3202c')
+
     const color = colorOf(b.kind, index)
-    const heavy = b.kind === 'vase'
+    const heavy = HEAVY.includes(b.kind)
     const count = heavy ? 11 : 7
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2
@@ -130,6 +163,45 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Soda sprays as far as the blast really reaches. */
+  private explode({ x, y }: Point) {
+    const g = this.add.graphics({ x, y })
+    g.fillStyle(0xff9d2e, 0.55).fillCircle(0, 0, BLAST)
+    g.fillStyle(0xffe08a, 0.85).fillCircle(0, 0, BLAST * 0.6)
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2
+      g.fillStyle(0xfff6e5).fillCircle(Math.cos(a) * BLAST * 0.8, Math.sin(a) * BLAST * 0.8, i % 2 ? 7 : 5)
+    }
+    if (!this.calm.matches) g.setScale(0.3)
+    this.tweens.add({ targets: g, scale: 1, duration: 140, ease: 'Quad.easeOut' })
+    this.tweens.add({ targets: g, alpha: 0, delay: 120, duration: 260, onComplete: () => g.destroy() })
+  }
+
+  /** Says what just happened to the yarn count, where it happened. */
+  private callOut({ x, y }: Point, words: string, color: string) {
+    const text = this.add.text(x, y - 34, words, {
+      fontFamily: "ui-rounded, 'Trebuchet MS', system-ui, sans-serif",
+      fontSize: '22px', fontStyle: 'bold', color, stroke: '#ffffff', strokeThickness: 6,
+    }).setOrigin(0.5).setResolution(RESOLUTION * 2)
+    // Keep it on screen beside the right edge.
+    text.x = Math.min(x, WORLD.width - text.width / 2 - 8)
+    this.tweens.add({
+      targets: text, y: y - (this.calm.matches ? 34 : 66), alpha: { from: 1, to: 0 },
+      ease: 'Quad.easeIn', duration: 1300, onComplete: () => text.destroy(),
+    })
+  }
+
+  /** A dome stops the yarn ball dead, so it falls out of sight. */
+  private dropBall() {
+    const { x, y } = this.round.lastPath.at(-1)!
+    const ball = this.add.graphics({ x, y })
+    drawYarn(ball)
+    this.tweens.add({
+      targets: ball, y: y + (this.calm.matches ? 0 : 90), alpha: 0,
+      ease: 'Quad.easeIn', duration: 380, onComplete: () => ball.destroy(),
+    })
+  }
+
   private drawTrail(path: readonly Point[]) {
     const points = path.filter((_, i) => i % TRAIL_EVERY === 0 || i === path.length - 1)
     this.trail.clear().lineStyle(2.5, YARN, 0.5)
@@ -143,7 +215,11 @@ export class GameScene extends Phaser.Scene {
     for (let x = 0; x < WORLD.width; x += 80) g.fillRect(x, 0, 40, WORLD.height)
     g.fillStyle(0xb98556).fillRect(0, 510, WORLD.width, 30)
     g.fillStyle(0xa06f43).fillRect(0, 510, WORLD.width, 5)
-    for (const s of SHELVES) {
+  }
+
+  private drawShelves() {
+    const g = this.shelfArt.clear()
+    for (const s of this.level.shelves) {
       g.fillStyle(0xd0a377).fillRect(s.x, s.y, s.width, 9)
       g.fillStyle(0xb98556).fillRect(s.x, s.y + 7, s.width, 3)
       g.fillStyle(0xc4956a)
@@ -153,26 +229,15 @@ export class GameScene extends Phaser.Scene {
 
   private drawBreakable(b: Breakable, index: number): Graphics {
     const g = this.add.graphics({ x: b.x, y: b.y })
-    const color = colorOf(b.kind, index)
-    if (b.kind === 'mug') {
-      g.lineStyle(4, color).strokeCircle(13, 1, 7)
-      g.fillStyle(color).fillRoundedRect(-14, -15, 26, 33, { tl: 2, tr: 2, bl: 7, br: 7 })
-      g.fillStyle(0xffffff, 0.45).fillRect(-10, -9, 4, 18)
-      g.fillStyle(0x3a2417).fillEllipse(-1, -15, 26, 7)
-    } else {
-      g.fillStyle(color).fillEllipse(0, 4, 48, 40)
-      g.fillRect(-9, -24, 18, 14)
-      g.fillRoundedRect(-14, -27, 28, 7, 3)
-      g.fillRect(-14, 19, 28, 6)
-      g.lineStyle(4, 0xf3c14b).lineBetween(-22, 0, 22, 0).lineBetween(-22, 9, 22, 9)
-      g.fillStyle(0xffffff, 0.35).fillEllipse(-12, -5, 8, 8)
-    }
+    ART[b.kind](g, colorOf(b.kind, index))
+    this.objectArt.add(g)
     return g
   }
 
   private drawCushions() {
-    for (const c of LEVEL.cushions) {
+    for (const c of this.level.cushions) {
       const g = this.add.graphics()
+      this.objectArt.add(g)
       const line = (width: number, color: number) => {
         g.lineStyle(width, color).lineBetween(c.x1, c.y1, c.x2, c.y2)
         g.fillStyle(color).fillCircle(c.x1, c.y1, width / 2).fillCircle(c.x2, c.y2, width / 2)
@@ -230,17 +295,75 @@ export class GameScene extends Phaser.Scene {
   }
 }
 
+/** Each object, drawn around its middle. */
+const ART: Record<Kind, (g: Graphics, color: number) => void> = {
+  mug(g, color) {
+    g.lineStyle(4, color).strokeCircle(13, 1, 7)
+    g.fillStyle(color).fillRoundedRect(-14, -15, 26, 33, { tl: 2, tr: 2, bl: 7, br: 7 })
+    g.fillStyle(0xffffff, 0.45).fillRect(-10, -9, 4, 18)
+    g.fillStyle(0x3a2417).fillEllipse(-1, -15, 26, 7)
+  },
+  vase(g, color) {
+    g.fillStyle(color).fillEllipse(0, 4, 48, 40)
+    g.fillRect(-9, -24, 18, 14)
+    g.fillRoundedRect(-14, -27, 28, 7, 3)
+    g.fillRect(-14, 19, 28, 6)
+    g.lineStyle(4, 0xf3c14b).lineBetween(-22, 0, 22, 0).lineBetween(-22, 9, 22, 9)
+    g.fillStyle(0xffffff, 0.35).fillEllipse(-12, -5, 8, 8)
+  },
+  /** Shaken, and foaming at the top. */
+  can(g, color) {
+    g.fillStyle(0xaab2bf).fillRoundedRect(-10, -20, 20, 40, 3)
+    g.fillStyle(0xe3e7ec).fillRect(-10, -19, 20, 3).fillRect(-10, 16, 20, 2)
+    g.fillStyle(color).fillRoundedRect(-13, -14, 26, 29, 4)
+    g.fillStyle(0xffffff, 0.25).fillRect(-10, -12, 3, 25)
+    g.fillStyle(0xffd23f).fillTriangle(5, -12, -7, 2, 2, 2).fillTriangle(-3, 13, 8, -2, -1, -2)
+    g.fillStyle(0xffffff).fillCircle(-3, -22, 3.5).fillCircle(4, -23, 4).fillCircle(11, -17, 3).fillCircle(9, -26, 2)
+  },
+  /** The yarn ball inside is the one you get. */
+  jar(g) {
+    g.fillStyle(0xd9f2f7).fillRoundedRect(-17, -12, 34, 31, 7)
+    drawYarn(g, 1, 5)
+    g.lineStyle(2.5, 0x5fa9bb).strokeRoundedRect(-17, -12, 34, 31, 7)
+    g.fillStyle(0xffffff, 0.8).fillRect(-12, -6, 3, 16)
+    g.fillStyle(0x2f9e62).fillRoundedRect(-15, -20, 30, 9, 3)
+  },
+  clock(g, color) {
+    g.lineStyle(4, 0x5b2020).lineBetween(-10, 13, -14, 19).lineBetween(10, 13, 14, 19)
+    g.fillStyle(0xf3c14b).fillCircle(-11, -15, 7).fillCircle(11, -15, 7)
+    g.fillStyle(0x5b2020).fillRect(-1.5, -22, 3, 8)
+    g.fillStyle(color).fillCircle(0, 1, 18)
+    g.fillStyle(0xffffff).fillCircle(0, 1, 13.5)
+    g.lineStyle(2.5, 0x222222).lineBetween(0, 1, 0, -8).lineBetween(0, 1, 7, 4)
+    for (const [x, y] of [[0, -10], [11, 1], [0, 12], [-11, 1]] as const) g.fillStyle(0x222222).fillCircle(x, y, 1.3)
+  },
+  dome(g) {
+    const glass = (draw: () => void) => {
+      g.beginPath().moveTo(-34, 29).lineTo(-34, -2)
+      g.arc(0, -2, 34, Math.PI, Math.PI * 2).lineTo(34, 29).closePath()
+      draw()
+    }
+    g.fillStyle(0xe3f7fb, 0.42)
+    glass(() => g.fillPath())
+    g.lineStyle(3, 0x7fb9c8)
+    glass(() => g.strokePath())
+    g.fillStyle(0x7fb9c8).fillCircle(0, -38, 4.5)
+    g.lineStyle(4, 0xffffff, 0.9).beginPath().arc(0, -2, 26, Math.PI * 1.08, Math.PI * 1.4).strokePath()
+    g.fillStyle(0x8a5a34).fillRoundedRect(-38, 28, 76, 6, 2)
+  },
+}
+
 /** A ball of yarn: two layers of thread, wound across each other. */
-function drawYarn(g: Graphics) {
-  g.fillStyle(YARN_DARK).fillCircle(0, 0, BALL_RADIUS + 0.5)
-  g.fillStyle(YARN).fillCircle(0, 0, BALL_RADIUS - 1)
+function drawYarn(g: Graphics, cx = 0, cy = 0) {
+  g.fillStyle(YARN_DARK).fillCircle(cx, cy, BALL_RADIUS + 0.5)
+  g.fillStyle(YARN).fillCircle(cx, cy, BALL_RADIUS - 1)
   // Each thread is the part of a bigger circle that falls inside the ball.
   const thread = (x: number, y: number, radius: number, color: number) => {
     const points: Point[] = []
     const away = Math.atan2(y, x) // start outside the ball, so each thread is one unbroken line
     for (let a = away; a < away + Math.PI * 2; a += 0.04) {
       const p = { x: x + Math.cos(a) * radius, y: y + Math.sin(a) * radius }
-      if (p.x * p.x + p.y * p.y < (BALL_RADIUS - 1.5) ** 2) points.push(p)
+      if (p.x * p.x + p.y * p.y < (BALL_RADIUS - 1.5) ** 2) points.push({ x: cx + p.x, y: cy + p.y })
     }
     g.lineStyle(1.5, color).strokePoints(points as Phaser.Math.Vector2[])
   }
@@ -249,5 +372,5 @@ function drawYarn(g: Graphics) {
 }
 
 function colorOf(kind: Kind, index: number): number {
-  return kind === 'vase' ? VASE_COLOR : MUG_COLORS[index % MUG_COLORS.length]!
+  return kind === 'mug' ? MUG_COLORS[index % MUG_COLORS.length]! : SHARDS[kind]
 }
